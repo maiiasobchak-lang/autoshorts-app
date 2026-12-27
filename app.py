@@ -1,208 +1,3 @@
-import hashlib, hmac, json, math, os, secrets, shutil, sqlite3, subprocess, tempfile, urllib.parse, uuid
-
-import imageio_ffmpeg
-import requests
-import streamlit as st
-from google_auth_oauthlib.flow import Flow
-from googleapiclient.discovery import build
-from googleapiclient.http import MediaFileUpload
-from openai import OpenAI
-
-FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
-EXTS = (".mp4", ".mov", ".mkv")
-
-# Налаштування лімітів до 5 ГБ (включно з maxMessageSize для великих файлів)
-CONFIG = """[server]
-maxUploadSize = 5120
-maxMessageSize = 5120
-
-[theme]
-base = "dark"
-primaryColor = "#FFD23F"
-backgroundColor = "#0F1117"
-secondaryBackgroundColor = "#181C26"
-textColor = "#F4F4F6"
-"""
-if not os.path.exists(".streamlit/config.toml"):
-    os.makedirs(".streamlit", exist_ok=True)
-    with open(".streamlit/config.toml", "w", encoding="utf-8") as f:
-        f.write(CONFIG)
-
-st.set_page_config(page_title="AutoShorts AI Studio", page_icon="🎬", layout="wide")
-
-st.markdown("""<style>
-@import url('https://googleapis.com');
-html, body, [class*="st-"]:not([data-testid="stIconMaterial"]) { font-family: 'Inter', sans-serif; }
-h1, h2, h3 { font-family: 'Unbounded', sans-serif !important; letter-spacing: -.02em; }
-.block-container { max-width: 1180px; padding-top: 2.5rem; }
-[data-testid="stSidebar"] { background-color: #141821; border-right: 1px solid #262C3A; }
-button[kind="primary"] { background: linear-gradient(90deg, #FFD23F 0%, #FF9F1C 100%) !important; color: #0F1117 !important; font-weight: 700 !important; border: none !important; }
-.stButton button { border-radius: 12px; min-height: 44px; font-weight: 600; }
-.social-box { background: #1E2433; border: 1px solid #2E364A; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
-.status-ok { color: #10B981; font-weight: 700; font-size: 0.9rem; }
-.status-no { color: #9CA3AF; font-size: 0.9rem; }
-[data-testid="stFileUploaderDropzone"] { border: 2px dashed #FFD23F !important; border-radius: 16px !important; background: rgba(255, 210, 63, 0.04) !important; padding: 30px !important; }
-</style>""", unsafe_allow_html=True)
-
-TEXTS = {
-    "Українська": dict(
-        tag="Завантаж фільм або відео — ШІ наріже вертикальні кліпи, додасть субтитри, музику та сам опублікує в YouTube і TikTok.",
-        out="Вийти",
-        socials="🔗 Підключені акаунти",
-        yt_connect="🔴 Підключити YouTube",
-        yt_ok="✅ YouTube підключено",
-        tt_connect="🎵 Підключити TikTok",
-        tt_ok="✅ TikTok підключено",
-        auto_pub="⚡ Автоматично публікувати кліпи одразу після нарізки",
-        source="Джерело відео",
-        upload="Завантажити файл (до 5 ГБ)",
-        url_mode="Пряме посилання на відео (для файлів 2+ ГБ)",
-        url_ph="Встав пряме посилання на .mp4 (наприклад, з Google Drive / Dropbox)",
-        drop="Перетягни MP4, MOV або MKV сюди",
-        num="Кількість кліпів",
-        dur="Тривалість кліпу",
-        durs=["15–25 секунд", "25–45 секунд", "45–60 секунд"],
-        lang="Мова субтитрів та описів",
-        music="Фонова музика",
-        music_opts=["Без музики", "Енергійний біт (Action)", "Драматична / Напружена", "Спокійний Lo-Fi"],
-        music_vol="Гучність фонової музики (%)",
-        start="🚀 Створити та обробити кліпи",
-        clips="🔥 Готові вертикальні кліпи (9:16)",
-        save="⬇️ Зберегти на пристрій",
-        yt="📺 Опублікувати в YouTube",
-        tt="🎵 Опублікувати в TikTok",
-        done="Готово!",
-        a="1/4: Витягую та стискаю аудіо...",
-        b="2/4: ШІ розпізнає мову...",
-        c="3/4: Шукаю найкращі сцени...",
-        d="4/4: Монтую кліп",
-    ),
-    "English": dict(
-        tag="Upload a movie or long video — AI cuts vertical clips, adds captions, background music, and auto-posts to YouTube & TikTok.",
-        out="Sign out",
-        socials="🔗 Connected Accounts",
-        yt_connect="🔴 Connect YouTube",
-        yt_ok="✅ YouTube Connected",
-        tt_connect="🎵 Connect TikTok",
-        tt_ok="✅ TikTok Connected",
-        auto_pub="⚡ Auto-publish clips immediately after rendering",
-        source="Video Source",
-        upload="Upload File (up to 5 GB)",
-        url_mode="Direct Video Link (best for 2+ GB files)",
-        url_ph="Paste direct .mp4 link",
-        drop="Drag & drop MP4, MOV, or MKV here",
-        num="Number of clips",
-        dur="Clip duration",
-        durs=["15–25 seconds", "25–45 seconds", "45–60 seconds"],
-        lang="Subtitles & Metadata Language",
-        music="Background Music",
-        music_opts=["No Music", "Energetic Beat (Action)", "Dramatic / Suspense", "Chill Lo-Fi"],
-        music_vol="Background Music Volume (%)",
-        start="🚀 Create & Process Clips",
-        clips="🔥 Ready Vertical Clips (9:16)",
-        save="⬇️ Save to Device",
-        yt="📺 Publish to YouTube",
-        tt="🎵 Publish to TikTok",
-        done="Done!",
-        a="1/4: Extracting & compressing audio...",
-        b="2/4: AI transcribing speech...",
-        c="3/4: Finding best moments...",
-        d="4/4: Rendering clip",
-    )
-}
-
-# --- БАЗА КОРИСТУВАЧІВ ---
-def db_accounts():
-    db = sqlite3.connect("users.db")
-    db.execute("CREATE TABLE IF NOT EXISTS accounts(email TEXT PRIMARY KEY, name TEXT, salt BLOB, hash BLOB)")
-    return db
-
-def hash_password(password, salt):
-    return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
-
-def register(name, email, password):
-    salt = secrets.token_bytes(16)
-    db = db_accounts()
-    try:
-        with db:
-            db.execute("INSERT INTO accounts VALUES(?,?,?,?)", (email, name, salt, hash_password(password, salt)))
-        return True
-    except sqlite3.IntegrityError:
-        return False
-    finally:
-        db.close()
-
-def check_login(email, password):
-    db = db_accounts()
-    row = db.execute("SELECT name, salt, hash FROM accounts WHERE email=?", (email,)).fetchone()
-    db.close()
-    if row and hmac.compare_digest(row[2], hash_password(password, row[1])):
-        return row[0]
-
-# --- СЕРВЕРНІ КЛЮЧІ (ЗАДАЮТЬСЯ ОДИН РАЗ ВЛАСНИКОМ ДОДАТКУ У SECRETS) ---
-def get_secret(key, default=""):
-    try:
-        return st.secrets.get(key, default)
-    except Exception:
-        return default
-
-SERVER_OPENAI_KEY = get_secret("OPENAI_API_KEY")
-YT_CLIENT_ID = get_secret("YOUTUBE_CLIENT_ID")
-YT_CLIENT_SECRET = get_secret("YOUTUBE_CLIENT_SECRET")
-TT_CLIENT_KEY = get_secret("TIKTOK_CLIENT_KEY")
-TT_CLIENT_SECRET = get_secret("TIKTOK_CLIENT_SECRET")
-APP_URL = get_secret("APP_URL", "http://localhost:8501").rstrip("/")
-
-# --- ОБРОБКА ПОВЕРНЕННЯ ПІСЛЯ ВХОДУ В YOUTUBE / TIKTOK (OAUTH CALLBACK) ---
-params = st.query_params
-if "code" in params and "state" in params:
-    code = params["code"]
-    state = params["state"]
-    if state == "youtube_oauth" and YT_CLIENT_ID and YT_CLIENT_SECRET:
-        try:
-            client_cfg = {"web": {"client_id": YT_CLIENT_ID, "client_secret": YT_CLIENT_SECRET,
-                                  "auth_uri": "https://google.com",
-                                  "token_uri": "https://googleapis.com"}}
-            flow = Flow.from_client_config(client_cfg, scopes=["https://googleapis.com"], redirect_uri=APP_URL)
-            flow.fetch_token(code=code)
-            st.session_state.yt_creds = flow.credentials
-            st.query_params.clear()
-        except Exception as e:
-            st.error(f"YouTube Auth Error: {e}")
-    elif state == "tiktok_oauth" and TT_CLIENT_KEY and TT_CLIENT_SECRET:
-        try:
-            res = requests.post("https://tiktokapis.com", data={
-                "client_key": TT_CLIENT_KEY, "client_secret": TT_CLIENT_SECRET,
-                "code": code, "grant_type": "authorization_code", "redirect_uri": APP_URL
-            }, timeout=30).json()
-            if "access_token" in res:
-                st.session_state.tt_token = res["access_token"]
-                st.query_params.clear()
-        except Exception as e:
-            st.error(f"TikTok Auth Error: {e}")
-
-lang_ui = st.sidebar.radio("🌐 Мова / Language", list(TEXTS), horizontal=True)
-t = TEXTS[lang_ui]
-uk = lang_ui == "Українська"
-def tr(ua, en): return ua if uk else en
-
-# --- ЕКРАН РЕЄСТРАЦІЇ ТА ВХОДУ ---
-if "user" not in st.session_state:
-    c1, c2 = st.columns([1.2, 1], gap="large")
-    with c1:
-        st.title("🎬 AutoShorts AI Studio")
-        st.subheader(t["tag"])
-    with c2:
-        tab_in, tab_up = st.tabs([tr("Вхід", "Sign in"), tr("Реєстрація", "Sign up")])
-        with tab_in, st.form("signin"):
-            em = st.text_input("Email").strip().lower()
-            pw = st.text_input(tr("Пароль", "Password"), type="password")
-            if st.form_submit_button(tr("Увійти в студію", "Enter Studio"), type="primary", use_container_width=True):
-                u = check_login(em, pw)
-                if u:
-                    st.session_state.user = u
-                    st.rerun()
-                st.error(tr("Невірний email або пароль.", "Invalid email or password."))
         with tab_up, st.form("signup"):
             nm = st.text_input(tr("Ваше ім'я", "Your Name")).strip()
             em2 = st.text_input("Email", key="reg_em").strip().lower()
@@ -213,8 +8,13 @@ if "user" not in st.session_state:
                     st.error(tr("Введіть ім'я та коректний email.", "Enter name and valid email."))
                 elif len(pw1) < 8 or pw1 != pw2:
                     st.error(tr("Паролі не збігаються або коротші за 8 символів.", "Passwords must match (8+ chars)."))
-```python
-# --- ФУНКЦІЇ МОНТАЖУ ТА ПУБЛІКАЦІЇ ---
+                elif not register(nm, em2, pw1):
+                    st.error(tr("Цей email вже зареєстровано.", "Email already exists."))
+                else:
+                    st.session_state.user = nm
+                    st.rerun()
+    st.stop()
+
 def ffmpeg(*args):
     r = subprocess.run([FFMPEG, "-y", *args], capture_output=True, text=True, errors="replace")
     if r.returncode:
@@ -227,7 +27,7 @@ def transcribe(client, video, work):
     for i, name in enumerate(sorted(f for f in os.listdir(work) if f.startswith("audio_"))):
         with open(os.path.join(work, name), "rb") as f:
             res = client.audio.transcriptions.create(model="whisper-1", file=f, response_format="verbose_json")
-        segments += [(s.start + i * 1200, s.end + i * 1200, s.text.strip()) for s in res.segments or []]
+        segments += [(s.start + i * 1200, s.end + i * 1200, s.text.strip()) for s in (res.segments or [])]
     if not segments:
         raise RuntimeError(tr("У відео не знайдено мовлення.", "No speech detected in video."))
     return segments
@@ -275,7 +75,6 @@ def render(video, clip, segments, srt, out, music_choice, music_vol):
           f"[bg][fg]overlay=(W-w)/2:(H-h)/2,subtitles='{path}':force_style='FontName=Arial,FontSize=15,"
           "PrimaryColour=&H0000FFFF,Outline=2,Alignment=2,MarginV=65'[v]")
 
-    # Генерація фонового синтезованого біту/атмосфери через FFmpeg, якщо обрано музику
     if music_choice != t["music_opts"][0]:
         vol = music_vol / 100.0
         freq = "110" if "Action" in music_choice or "Енергійний" in music_choice else ("75" if "Драматична" in music_choice or "Dramatic" in music_choice else "220")
@@ -294,13 +93,13 @@ def upload_youtube(path, title, desc, privacy):
             "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}}
     res = yt.videos().insert(part="snippet,status", body=body,
                              media_body=MediaFileUpload(path, mimetype="video/mp4", resumable=True)).execute()
-    return f"https://youtube.com/shorts/{res['id']}"
+    return f"https://youtube.com{res['id']}"
 
 def upload_tiktok(path, token):
     size = os.path.getsize(path)
     chunk = size if size <= 64 * 1024**2 else 32 * 1024**2
     count = math.ceil(size / chunk)
-    res = requests.post("https://open.tiktokapis.com/v2/post/publish/inbox/video/init/", timeout=60,
+    res = requests.post("https://tiktokapis.com", timeout=60,
                         headers={"Authorization": f"Bearer {token}"},
                         json={"source_info": {"source": "FILE_UPLOAD", "video_size": size,
                                               "chunk_size": chunk, "total_chunk_count": count}}).json()
@@ -315,8 +114,6 @@ def upload_tiktok(path, token):
                 "Content-Type": "video/mp4", "Content-Range": f"bytes {first}-{first+len(data)-1}/{size}"})
             if r.status_code not in (200, 201, 206):
                 raise RuntimeError(f"TikTok: {r.text}")
-
-# --- БІЧНА ПАНЕЛЬ (ПІДКЛЮЧЕННЯ СОЦМЕРЕЖ В 1 КЛІК) ---
 with st.sidebar:
     st.markdown(f"### 👤 {st.session_state.user}")
     if st.button(t["out"], use_container_width=True):
@@ -326,15 +123,14 @@ with st.sidebar:
     st.divider()
     st.markdown(f"### {t['socials']}")
 
-    # Картка YouTube (вхід в 1 клік без JSON-файлів)
     st.markdown('<div class="social-box">', unsafe_allow_html=True)
     if "yt_creds" in st.session_state:
         st.markdown(f'<div class="status-ok">{t["yt_ok"]}</div>', unsafe_allow_html=True)
     else:
         if YT_CLIENT_ID and YT_CLIENT_SECRET:
-            auth_url = (f"https://accounts.google.com/o/oauth2/v2/auth?client_id={YT_CLIENT_ID}"
+            auth_url = (f"https://google.com{YT_CLIENT_ID}"
                         f"&redirect_uri={urllib.parse.quote(APP_URL)}&response_type=code"
-                        f"&scope={urllib.parse.quote('https://www.googleapis.com/auth/youtube.upload')}"
+                        f"&scope={urllib.parse.quote('https://googleapis.com')}"
                         f"&access_type=offline&state=youtube_oauth&prompt=consent")
             st.link_button(t["yt_connect"], auth_url, use_container_width=True)
         else:
@@ -342,13 +138,12 @@ with st.sidebar:
     yt_priv = st.selectbox(tr("Доступ YouTube", "YouTube Visibility"), ["public", "private", "unlisted"], index=0)
     st.markdown('</div>', unsafe_allow_html=True)
 
-    # Картка TikTok (вхід в 1 клік без токенів)
     st.markdown('<div class="social-box">', unsafe_allow_html=True)
     if "tt_token" in st.session_state:
         st.markdown(f'<div class="status-ok">{t["tt_ok"]}</div>', unsafe_allow_html=True)
     else:
         if TT_CLIENT_KEY and TT_CLIENT_SECRET:
-            tt_url = (f"https://www.tiktok.com/v2/auth/authorize/?client_key={TT_CLIENT_KEY}"
+            tt_url = (f"https://tiktok.com{TT_CLIENT_KEY}"
                       f"&scope=video.upload&response_type=code&redirect_uri={urllib.parse.quote(APP_URL)}"
                       f"&state=tiktok_oauth")
             st.link_button(t["tt_connect"], tt_url, use_container_width=True)
@@ -366,7 +161,6 @@ with st.sidebar:
     music_choice = st.selectbox(t["music"], t["music_opts"], index=0)
     music_vol = st.slider(t["music_vol"], 5, 40, 15) if music_choice != t["music_opts"][0] else 0
 
-# --- ГОЛОВНА СТУДІЯ ---
 st.title("🎬 AutoShorts AI Studio")
 st.write(t["tag"])
 
@@ -396,3 +190,58 @@ if st.button(t["start"], type="primary", disabled=not ready, use_container_width
                 with open(source, "wb") as f:
                     shutil.copyfileobj(uploaded, f, 8 * 1024**2)
             else:
+                with requests.get(video_url, stream=True, timeout=600) as r:
+                    r.raise_for_status()
+                    with open(source, "wb") as f:
+                        shutil.copyfileobj(r.raw, f, 8 * 1024**2)
+
+            client = OpenAI(api_key=openai_key)
+            bar.progress(20, t["b"])
+            segments = transcribe(client, source, work)
+            bar.progress(55, t["c"])
+            clips = find_clips(client, segments, num, duration, "Ukrainian" if sub_lang == "Українська" else "English")
+
+            for i, clip in enumerate(clips):
+                bar.progress(60 + 38 * i // len(clips), f"{t['d']} {i+1}/{len(clips)}...")
+                out = os.path.join(work, f"short_{i+1}.mp4")
+                render(source, clip, segments, os.path.join(work, f"clip_{i}.srt"), out, music_choice, music_vol)
+                clip_obj = {**clip, "path": out, "id": uuid.uuid4().hex}
+                st.session_state.clips.append(clip_obj)
+
+                if auto_publish:
+                    if "yt_creds" in st.session_state:
+                        upload_youtube(out, clip.get("title", "Short"), clip.get("description", ""), yt_priv)
+                    if "tt_token" in st.session_state:
+                        upload_tiktok(out, st.session_state.tt_token)
+
+            bar.progress(100, t["done"])
+        except Exception as e:
+            st.error(f"❌ {e}")
+        finally:
+            if os.path.exists(source):
+                os.remove(source)
+
+clips = st.session_state.get("clips", [])
+if clips:
+    st.divider()
+    st.header(t["clips"])
+    cols = st.columns(3)
+    for i, c in enumerate(clips):
+        with cols[i % 3], st.container(border=True):
+            st.video(c["path"])
+            title = st.text_input("Title", c.get("title", ""), key="t" + c["id"])
+            desc = st.text_area("Description", c.get("description", ""), key="d" + c["id"])
+            if os.path.exists(c["path"]):
+                with open(c["path"], "rb") as f:
+                    st.download_button(t["save"], f, f"AutoShort_{i+1}.mp4", "video/mp4", key="s" + c["id"], use_container_width=True)
+            if st.button(t["yt"], key="y" + c["id"], disabled="yt_creds" not in st.session_state, use_container_width=True):
+                try:
+                    st.success(upload_youtube(c["path"], title, desc, yt_priv))
+                except Exception as e:
+                    st.error(f"YouTube: {e}")
+            if st.button(t["tt"], key="k" + c["id"], disabled="tt_token" not in st.session_state, use_container_width=True):
+                try:
+                    upload_tiktok(c["path"], st.session_state.tt_token)
+                    st.success(t["done"])
+                except Exception as e:
+                    st.error(f"TikTok: {e}")
