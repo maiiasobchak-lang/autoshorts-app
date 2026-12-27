@@ -9,7 +9,6 @@ from googleapiclient.http import MediaFileUpload
 from openai import OpenAI
 
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
-MAX_MB = 5120
 EXTS = (".mp4", ".mov", ".mkv")
 
 CONFIG = """[server]
@@ -53,7 +52,7 @@ TEXTS = {
         source="Відео", upload="Завантажити файл", local="Файл на цьому комп’ютері", path="Повний шлях до відео",
         drop="MP4, MOV або MKV, до 5 ГБ", num="Кількість кліпів", dur="Тривалість кліпу",
         durs=["15–25 секунд", "25–45 секунд", "45–60 секунд"], lang="Мова субтитрів та описів",
-        start="Створити кліпи", key="Додайте OpenAI API Key у бічній панелі.",
+        start="Створити кліпи", key="Додайте OPENAI_API_KEY у Secrets або в бічній панелі.",
         secrets="Файл client_secrets.json (YouTube)", priv="Доступ до відео",
         privs=["Для всіх", "Приватне", "За посиланням"], clips="Готові кліпи", save="Зберегти",
         yt="Опублікувати в YouTube", tt="Надіслати в чернетки TikTok", done="Готово",
@@ -64,7 +63,7 @@ TEXTS = {
         source="Video", upload="Upload a file", local="File on this computer", path="Full path to the video",
         drop="MP4, MOV or MKV, up to 5 GB", num="Number of clips", dur="Clip duration",
         durs=["15–25 seconds", "25–45 seconds", "45–60 seconds"], lang="Subtitles and metadata language",
-        start="Create clips", key="Add your OpenAI API key in the sidebar.",
+        start="Create clips", key="Add OPENAI_API_KEY in Secrets or sidebar.",
         secrets="client_secrets.json (YouTube)", priv="Video visibility",
         privs=["Public", "Private", "Unlisted"], clips="Ready clips", save="Save",
         yt="Publish to YouTube", tt="Send to TikTok drafts", done="Done",
@@ -111,8 +110,9 @@ t = TEXTS[lang_ui]
 try:
     AUTH = "auth" in st.secrets
     ALLOW_LOCAL = st.secrets.get("allow_local_path", False)
-except FileNotFoundError:
-    AUTH, ALLOW_LOCAL = False, True
+    SERVER_OPENAI_KEY = st.secrets.get("OPENAI_API_KEY", "")
+except Exception:
+    AUTH, ALLOW_LOCAL, SERVER_OPENAI_KEY = False, True, ""
 
 uk = lang_ui == "Українська"
 def tr(ua, en):
@@ -260,7 +260,7 @@ with st.sidebar:
             st.logout()
         st.rerun()
     st.divider()
-    openai_key = st.text_input("OpenAI API Key", type="password")
+    openai_key = SERVER_OPENAI_KEY or st.text_input("OpenAI API Key", type="password")
     num = st.slider(t["num"], 1, 10, 3)
     duration = st.selectbox(t["dur"], t["durs"], index=1)
     sub_lang = st.selectbox(t["lang"], list(TEXTS), index=list(TEXTS).index(lang_ui))
@@ -343,6 +343,3 @@ if clips:
                     st.success(t["done"])
                 except Exception as e:
                     st.error(str(e))
-
-
-
