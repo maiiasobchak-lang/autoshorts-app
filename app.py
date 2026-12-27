@@ -423,10 +423,6 @@ st.markdown(f'<div class="hero-p" style="margin-bottom:16px;">{t["sub"]}</div>',
 
 tab_f, tab_u = st.tabs([t["tab_file"], t["tab_link"]])
 uploaded, video_url = None, ""
-
-with tab_f:
-    uploaded = st.file_uploader(t["drop"], type=["mp4", "mov", "mkv"])
-with tab_u:
 with tab_f:
     uploaded = st.file_uploader(t["drop"], type=["mp4", "mov", "mkv"])
 with tab_u:
