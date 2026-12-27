@@ -12,6 +12,21 @@ FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 MAX_MB = 5120  # 5 ГБ
 EXTS = (".mp4", ".mov", ".mkv")
 
+CONFIG = """[server]
+maxUploadSize = 5120
+
+[theme]
+base = "dark"
+primaryColor = "#FFD23F"
+backgroundColor = "#14171F"
+secondaryBackgroundColor = "#1E2330"
+textColor = "#F2F0EA"
+"""
+if not os.path.exists(".streamlit/config.toml"):
+    os.makedirs(".streamlit", exist_ok=True)
+    with open(".streamlit/config.toml", "w", encoding="utf-8") as f:
+        f.write(CONFIG)
+
 st.set_page_config(page_title="AutoShorts AI Studio", page_icon="🎬", layout="wide")
 st.markdown("""<style>
 @import url('https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=Unbounded:wght@600;800&display=swap');
@@ -64,24 +79,26 @@ def save_user():
 lang_ui = st.sidebar.radio("Мова / Language", list(TEXTS), horizontal=True)
 t = TEXTS[lang_ui]
 
-if "auth" not in st.secrets:
-    st.error("Немає .streamlit/secrets.toml. Заповніть його за зразком secrets.example.toml.")
-    st.stop()
+try:
+    AUTH = "auth" in st.secrets
+    ALLOW_LOCAL = st.secrets.get("allow_local_path", False)
+except FileNotFoundError:  # secrets.toml ще не створено: локальний тестовий режим
+    AUTH, ALLOW_LOCAL = False, True
 
-if not st.user.is_logged_in:
-    left, right = st.columns([1.5, 1], vertical_alignment="center")
-    with left:
-        st.title("AutoShorts AI Studio")
-        st.subheader(t["tag"])
-        st.write(t["sub"])
-        st.button(t["google"], on_click=st.login, args=("google",), type="primary", width=320)
-        st.button(t["apple"], on_click=st.login, args=("apple",), width=320)
-    right.markdown('<div class="phone"><span>ОСЬ ЦЕЙ МОМЕНТ!</span></div>', unsafe_allow_html=True)
-    st.stop()
-
-if "user_saved" not in st.session_state:
-    save_user()
-    st.session_state.user_saved = True
+if AUTH:
+    if not st.user.is_logged_in:
+        left, right = st.columns([1.5, 1], vertical_alignment="center")
+        with left:
+            st.title("AutoShorts AI Studio")
+            st.subheader(t["tag"])
+            st.write(t["sub"])
+            st.button(t["google"], on_click=st.login, args=("google",), type="primary", width=320)
+            st.button(t["apple"], on_click=st.login, args=("apple",), width=320)
+        right.markdown('<div class="phone"><span>ОСЬ ЦЕЙ МОМЕНТ!</span></div>', unsafe_allow_html=True)
+        st.stop()
+    if "user_saved" not in st.session_state:
+        save_user()
+        st.session_state.user_saved = True
 
 # ---------- Обробка відео ----------
 def ffmpeg(*args):
@@ -181,11 +198,14 @@ def upload_tiktok(path, token):
 
 # ---------- Інтерфейс ----------
 with st.sidebar:
-    st.write(f"**{st.user.get('name') or st.user.get('email') or 'Apple ID'}**")
-    if st.button(t["out"]):
-        st.session_state.clear()
-        st.logout()
-    st.divider()
+    if AUTH:
+        st.write(f"**{st.user.get('name') or st.user.get('email') or 'Apple ID'}**")
+        if st.button(t["out"]):
+            st.session_state.clear()
+            st.logout()
+        st.divider()
+    else:
+        st.info("Тестовий режим: вхід через Google та Apple ще не налаштовано.")
     openai_key = st.text_input("OpenAI API Key", type="password")
     num = st.slider(t["num"], 1, 10, 3)
     duration = st.selectbox(t["dur"], t["durs"], index=1)
@@ -200,7 +220,7 @@ st.title("AutoShorts AI Studio")
 st.write(t["tag"])
 
 uploaded, local_path = None, ""
-modes = [t["upload"]] + ([t["local"]] if st.secrets.get("allow_local_path", False) else [])
+modes = [t["upload"]] + ([t["local"]] if ALLOW_LOCAL else [])
 mode = st.radio(t["source"], modes, horizontal=True)
 if mode == t["upload"]:
     uploaded = st.file_uploader(t["drop"], type=["mp4", "mov", "mkv"], max_upload_size=MAX_MB)
