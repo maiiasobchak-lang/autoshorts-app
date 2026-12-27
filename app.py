@@ -397,3 +397,50 @@ if st.button(t["start"], type="primary", disabled=not ready, use_container_width
             bar.progress(20, t["b"])
             segments = transcribe(client, source, work)
             bar.progress(55, t["c"])
+            bar.progress(55, t["c"])
+            clips = find_clips(client, segments, num, duration, "Ukrainian" if sub_lang == "Українська" else "English")
+
+            for i, clip in enumerate(clips):
+                bar.progress(60 + 38 * i // len(clips), f"{t['d']} {i+1}/{len(clips)}...")
+                out = os.path.join(work, f"short_{i+1}.mp4")
+                render(source, clip, segments, os.path.join(work, f"clip_{i}.srt"), out, music_choice, music_vol)
+                clip_obj = {**clip, "path": out, "id": uuid.uuid4().hex}
+                st.session_state.clips.append(clip_obj)
+
+                if auto_publish:
+                    if "yt_creds" in st.session_state:
+                        upload_youtube(out, clip.get("title", "Short"), clip.get("description", ""), yt_priv)
+                    if "tt_token" in st.session_state:
+                        upload_tiktok(out, st.session_state.tt_token)
+
+            bar.progress(100, t["done"])
+        except Exception as e:
+            st.error(f"❌ {e}")
+        finally:
+            if os.path.exists(source):
+                os.remove(source)
+
+clips = st.session_state.get("clips", [])
+if clips:
+    st.divider()
+    st.header(t["clips"])
+    cols = st.columns(3)
+    for i, c in enumerate(clips):
+        with cols[i % 3], st.container(border=True):
+            st.video(c["path"])
+            title = st.text_input("Title", c.get("title", ""), key="t" + c["id"])
+            desc = st.text_area("Description", c.get("description", ""), key="d" + c["id"])
+            if os.path.exists(c["path"]):
+                with open(c["path"], "rb") as f:
+                    st.download_button(t["save"], f, f"AutoShort_{i+1}.mp4", "video/mp4", key="s" + c["id"], use_container_width=True)
+            if st.button(t["yt"], key="y" + c["id"], disabled="yt_creds" not in st.session_state, use_container_width=True):
+                try:
+                    st.success(upload_youtube(c["path"], title, desc, yt_priv))
+                except Exception as e:
+                    st.error(f"YouTube: {e}")
+            if st.button(t["tt"], key="k" + c["id"], disabled="tt_token" not in st.session_state, use_container_width=True):
+                try:
+                    upload_tiktok(c["path"], st.session_state.tt_token)
+                    st.success(t["done"])
+                except Exception as e:
+                    st.error(f"TikTok: {e}")
