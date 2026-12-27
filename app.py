@@ -1,4 +1,4 @@
-import json, os, shutil, sqlite3, subprocess, tempfile, uuid
+iimport hashlib, hmac, json, os, secrets, shutil, sqlite3, subprocess, tempfile, uuid
 
 import imageio_ffmpeg
 import requests
@@ -37,6 +37,16 @@ button[kind="primary"], button[data-testid="stBaseButton-primary"] { color:#1417
 .phone { width:210px; aspect-ratio:9/16; margin:auto; border:6px solid #2C3345; border-radius:28px;
   background:linear-gradient(160deg,#34405e,#1E2330); display:flex; align-items:flex-end; justify-content:center; padding:0 12px 48px; }
 .phone span { font:800 17px 'Unbounded',sans-serif; color:#FFD23F; text-align:center; text-shadow:2px 2px 0 #000; }
+.block-container { max-width:1150px; padding-top:3.5rem; }
+[data-testid="stSidebar"] { border-right:1px solid #2C3345; }
+[data-testid="stForm"] { background:#1E2330; border:1px solid #2C3345; border-radius:20px; padding:24px; }
+.stButton button, .stFormSubmitButton button { border-radius:999px; min-height:46px; }
+.timeline { display:flex; gap:4px; height:54px; margin:28px 0 14px; }
+.timeline i { background:repeating-linear-gradient(90deg,#2C3345 0 6px,#242a3a 6px 12px); border-radius:6px; }
+.timeline b { background:#FFD23F; border-radius:6px; box-shadow:0 0 18px #ffd23f66; }
+.frames { display:flex; gap:18px; }
+.frames div { width:92px; aspect-ratio:9/16; border:3px solid #FFD23F; border-radius:14px; background:#242a3a;
+  display:flex; align-items:flex-end; justify-content:center; padding-bottom:18px; font:800 11px 'Unbounded',sans-serif; color:#FFD23F; }
 </style>""", unsafe_allow_html=True)
 
 TEXTS = {
@@ -76,6 +86,33 @@ def save_user():
             ON CONFLICT(id) DO UPDATE SET last_login=CURRENT_TIMESTAMP""",
                    (uid, st.user.get("email"), st.user.get("name")))
 
+def db_accounts():
+    db = sqlite3.connect("users.db")
+    db.execute("CREATE TABLE IF NOT EXISTS accounts(email TEXT PRIMARY KEY, name TEXT, salt BLOB, hash BLOB)")
+    return db
+
+def hash_password(password, salt):
+    return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+
+def register(name, email, password):
+    salt = secrets.token_bytes(16)
+    db = db_accounts()
+    try:
+        with db:
+            db.execute("INSERT INTO accounts VALUES(?,?,?,?)", (email, name, salt, hash_password(password, salt)))
+        return True
+    except sqlite3.IntegrityError:
+        return False
+    finally:
+        db.close()
+
+def check_login(email, password):
+    db = db_accounts()
+    row = db.execute("SELECT name, salt, hash FROM accounts WHERE email=?", (email,)).fetchone()
+    db.close()
+    if row and hmac.compare_digest(row[2], hash_password(password, row[1])):
+        return row[0]
+
 lang_ui = st.sidebar.radio("Мова / Language", list(TEXTS), horizontal=True)
 t = TEXTS[lang_ui]
 
@@ -85,20 +122,52 @@ try:
 except FileNotFoundError:  # secrets.toml ще не створено: локальний тестовий режим
     AUTH, ALLOW_LOCAL = False, True
 
-if AUTH:
-    if not st.user.is_logged_in:
-        left, right = st.columns([1.5, 1], vertical_alignment="center")
-        with left:
-            st.title("AutoShorts AI Studio")
-            st.subheader(t["tag"])
-            st.write(t["sub"])
-            st.button(t["google"], on_click=st.login, args=("google",), type="primary", width=320)
-            st.button(t["apple"], on_click=st.login, args=("apple",), width=320)
-        right.markdown('<div class="phone"><span>ОСЬ ЦЕЙ МОМЕНТ!</span></div>', unsafe_allow_html=True)
-        st.stop()
-    if "user_saved" not in st.session_state:
-        save_user()
-        st.session_state.user_saved = True
+uk = lang_ui == "Українська"
+def tr(ua, en):
+    return ua if uk else en
+
+if AUTH and st.user.is_logged_in and "user" not in st.session_state:
+    save_user()
+    st.session_state.user = st.user.get("name") or st.user.get("email") or "Apple ID"
+
+if "user" not in st.session_state:
+    left, right = st.columns([1.25, 1], gap="large")
+    with left:
+        st.title("AutoShorts AI Studio")
+        st.subheader(t["tag"])
+        st.markdown('<div class="timeline"><i style="flex:3"></i><b style="flex:1"></b><i style="flex:2"></i>'
+                    '<b style="flex:1.3"></b><i style="flex:4"></i><b style="flex:.9"></b><i style="flex:1"></i></div>'
+                    '<div class="frames"><div>ОСЬ ЦЕ!</div><div>ВАУ!</div><div>ФІНАЛ</div></div>', unsafe_allow_html=True)
+    with right:
+        signup, signin = st.tabs([tr("Реєстрація", "Sign up"), tr("Вхід", "Sign in")])
+        with signup, st.form("signup"):
+            name = st.text_input(tr("Ім’я", "Name")).strip()
+            email = st.text_input("Email").strip().lower()
+            pw = st.text_input(tr("Пароль (від 8 символів)", "Password (8+ characters)"), type="password")
+            pw2 = st.text_input(tr("Повторіть пароль", "Repeat password"), type="password")
+            if st.form_submit_button(tr("Створити акаунт", "Create account"), type="primary", width="stretch"):
+                if not name or "@" not in email or "." not in email.split("@")[-1]:
+                    st.error(tr("Вкажіть ім’я та правильний email.", "Enter your name and a valid email."))
+                elif len(pw) < 8 or pw != pw2:
+                    st.error(tr("Пароль має бути від 8 символів і збігатися.", "Passwords must match and have 8+ characters."))
+                elif not register(name, email, pw):
+                    st.error(tr("Такий email уже є. Відкрийте «Вхід».", "This email is registered. Open “Sign in”."))
+                else:
+                    st.session_state.user = name
+                    st.rerun()
+        with signin, st.form("signin"):
+            email_in = st.text_input("Email", key="li_email").strip().lower()
+            pw_in = st.text_input(tr("Пароль", "Password"), type="password", key="li_pw")
+            if st.form_submit_button(tr("Увійти", "Sign in"), type="primary", width="stretch"):
+                found = check_login(email_in, pw_in)
+                if found:
+                    st.session_state.user = found
+                    st.rerun()
+                st.error(tr("Неправильний email або пароль.", "Wrong email or password."))
+        if AUTH:
+            st.button(t["google"], on_click=st.login, args=("google",), width="stretch")
+            st.button(t["apple"], on_click=st.login, args=("apple",), width="stretch")
+    st.stop()
 
 # ---------- Обробка відео ----------
 def ffmpeg(*args):
@@ -198,14 +267,13 @@ def upload_tiktok(path, token):
 
 # ---------- Інтерфейс ----------
 with st.sidebar:
-    if AUTH:
-        st.write(f"**{st.user.get('name') or st.user.get('email') or 'Apple ID'}**")
-        if st.button(t["out"]):
-            st.session_state.clear()
+    st.write(f"**{st.session_state.user}**")
+    if st.button(t["out"]):
+        st.session_state.clear()
+        if AUTH and st.user.is_logged_in:
             st.logout()
-        st.divider()
-    else:
-        st.info("Тестовий режим: вхід через Google та Apple ще не налаштовано.")
+        st.rerun()
+    st.divider()
     openai_key = st.text_input("OpenAI API Key", type="password")
     num = st.slider(t["num"], 1, 10, 3)
     duration = st.selectbox(t["dur"], t["durs"], index=1)
