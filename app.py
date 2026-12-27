@@ -1,4 +1,4 @@
-iimport hashlib, hmac, json, os, secrets, shutil, sqlite3, subprocess, tempfile, uuid
+import hashlib, hmac, json, os, secrets, shutil, sqlite3, subprocess, tempfile, uuid
 
 import imageio_ffmpeg
 import requests
