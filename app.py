@@ -388,16 +388,28 @@ def srt_time(x):
 
 def render(video, clip, srt, out, music_choice, music_vol):
     start, end = float(clip["start"]), float(clip["end"])
-    dur = end - start
-    raw_subs = clip.get("subs", [])
-    lines = [(max(0, float(x["s"]) - start), min(dur, float(x["e"]) - start), x["t"]) for x in raw_subs if float(x["e"]) > start and float(x["s"]) < end]
-    with open(srt, "w", encoding="utf-8") as f:
-        f.write("\n".join(f"{i}\n{srt_time(s)} --> {srt_time(e)}\n{x.upper()}\n" for i, (s, e, x) in enumerate(lines, 1)))
-    path = srt.replace("\\", "/").replace(":", "\\:")
+    dur = max(1.0, end - start)
+    raw_subs = clip.get("subs") or []
+    lines = []
+    for x in raw_subs:
+        if isinstance(x, dict):
+            s_val = float(x.get("s", x.get("start", 0)))
+            e_val = float(x.get("e", x.get("end", 0)))
+            txt = str(x.get("t", x.get("text", ""))).strip()
+            if txt and e_val > start and s_val < end:
+                lines.append((max(0.0, s_val - start), min(dur, e_val - start), txt))
+
+    if lines:
+        with open(srt, "w", encoding="utf-8") as f:
+            f.write("\n".join(f"{i}\n{srt_time(s)} --> {srt_time(e)}\n{x.upper()}\n" for i, (s, e, x) in enumerate(lines, 1)))
+        path = srt.replace("\\", "/").replace(":", "\\:")
+        sub_filter = f",subtitles='{path}':force_style='FontName=Arial,FontSize=15,PrimaryColour=&H0000FFFF,Outline=2,Alignment=2,MarginV=65'"
+    else:
+        sub_filter = ""
+
     vf = ("[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=25:10[bg];"
           "[0:v]scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2[fg];"
-          f"[bg][fg]overlay=(W-w)/2:(H-h)/2,subtitles='{path}':force_style='FontName=Arial,FontSize=15,"
-          "PrimaryColour=&H0000FFFF,Outline=2,Alignment=2,MarginV=65'[v]")
+          f"[bg][fg]overlay=(W-w)/2:(H-h)/2{sub_filter}[v]")
 
     no_music = t["music_opts"][0]
     if music_choice != no_music:
@@ -411,6 +423,7 @@ def render(video, clip, srt, out, music_choice, music_vol):
         ffmpeg("-ss", str(start), "-t", str(dur), "-i", video, "-filter_complex", vf,
                "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "fast", "-crf", "23",
                "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out)
+
 
 def upload_youtube(path, title, desc, privacy):
     yt = build("youtube", "v3", credentials=st.session_state.yt_creds)
