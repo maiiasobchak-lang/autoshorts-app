@@ -402,9 +402,6 @@ with st.sidebar:
     st.markdown(f"### 👋 {st.session_state.user}")
     if st.button(t["out"], use_container_width=True):
         st.session_state.clear()
-            if st.button(t["out"], use_container_width=True):
-        st.session_state.clear()
-        st.rerun()
 
     st.divider()
     st.markdown(f"#### {t['socials']}")
