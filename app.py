@@ -363,7 +363,7 @@ def analyze_with_gemini(api_key, video, work, n, duration, language):
         f"Write title, description, and exact spoken subtitles in {language}. "
         'Return strictly valid JSON: {"clips":[{"start":12.5,"end":38.0,"title":"...","description":"...","subs":[{"s":12.5,"e":15.0,"t":"exact spoken phrase"}]}]}'
     )
-    url = "".join(["https://", "generativelanguage.googleapis", ".com/v1beta/models/gemini-2.5-flash:generateContent"])
+    url = "".join(["https://", "generativelanguage.googleapis", ".com/v1beta/models/gemini-3.5-flash-lite:generateContent"])
     headers = {"Content-Type": "application/json", "x-goog-api-key": api_key.strip()}
 
 
