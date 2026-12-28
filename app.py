@@ -423,20 +423,22 @@ with st.sidebar:
     st.divider()
     st.markdown(f"#### {t['socials']}")
 
-    st.markdown('<div class="acc-card">', unsafe_allow_html=True)
-    if "yt_creds" in st.session_state:
-        st.markdown(f'**YouTube** <span class="badge-on">● {t["yt_ok"]}</span>', unsafe_allow_html=True)
+        if "yt_creds" in st.session_state:
+        st.markdown(f'<div class="acc-card"><b>YouTube</b> <span class="badge-on">● {t["yt_ok"]}</span></div>', unsafe_allow_html=True)
     else:
-        st.markdown('**YouTube** <span class="badge-off">○ Не підключено</span>', unsafe_allow_html=True)
-        if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
-            st.link_button(t["yt_btn"], get_google_auth_url("youtube_oauth"), use_container_width=True)
-        else:
-            if st.button(t["yt_btn"], key="yt_setup_btn", use_container_width=True):
-                st.info(tr("Додай GOOGLE_CLIENT_ID та GOOGLE_CLIENT_SECRET у Secrets сервера.", "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in server Secrets."))
-
-                
+        st.markdown(f'<div class="acc-card"><b>YouTube</b> <span class="badge-off">○ Не підключено</span></div>', unsafe_allow_html=True)
+        if GOOGLE_CLIENT_ID:
+            st.markdown(f'<a href="{get_google_auth_url("youtube_oauth")}" target="_top" style="display:block;text-align:center;background:#DC2626;color:#FFFFFF;padding:10px;border-radius:10px;text-decoration:none;font-weight:600;margin-bottom:8px;">{t["yt_btn"]}</a>', unsafe_allow_html=True)
     yt_priv = st.selectbox(tr("Доступ відео", "Visibility"), ["public", "private", "unlisted"], index=0)
-    st.markdown('</div>', unsafe_allow_html=True)
+
+    st.write("")
+
+    if "tt_token" in st.session_state:
+        st.markdown(f'<div class="acc-card"><b>TikTok</b> <span class="badge-on">● {t["tt_ok"]}</span></div>', unsafe_allow_html=True)
+    else:
+        st.markdown(f'<div class="acc-card"><b>TikTok</b> <span class="badge-off">○ Не підключено</span></div>', unsafe_allow_html=True)
+        tt_href = get_tiktok_auth_url() if TT_CLIENT_KEY else "".join(["https://", "www.tiktok", ".com/login"])
+        st.markdown(f'<a href="{tt_href}" target="_top" style="display:block;text-align:center;background:#111827;color:#FFFFFF;border:1px solid #374151;padding:10px;border-radius:10px;text-decoration:none;font-weight:600;">{t["tt_btn"]}</a>', unsafe_allow_html=True)
 
     st.markdown('<div class="acc-card">', unsafe_allow_html=True)
     if "tt_token" in st.session_state:
