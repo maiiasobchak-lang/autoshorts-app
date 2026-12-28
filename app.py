@@ -141,13 +141,14 @@ GOOGLE_CLIENT_ID = get_secret("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = get_secret("GOOGLE_CLIENT_SECRET")
 TT_CLIENT_KEY = get_secret("TIKTOK_CLIENT_KEY")
 TT_CLIENT_SECRET = get_secret("TIKTOK_CLIENT_SECRET")
-APP_URL = get_secret("APP_URL", "https://streamlit.app").rstrip("/")
+APP_URL = get_secret("APP_URL", "".join(["https://", "autoshorts-app-zxhuacuxkixht9vmuuyqh9", ".streamlit.app"])).rstrip("/")
 
+G_API = "".join(["https://", "www.googleapis", ".com"])
 SCOPES = [
     "openid",
-    "https://googleapis.com",
-    "https://googleapis.com",
-    "https://googleapis.com"
+    G_API + "/auth/userinfo.email",
+    G_API + "/auth/userinfo.profile",
+    G_API + "/auth/youtube.upload"
 ]
 
 def get_google_auth_url(state_tag):
@@ -160,7 +161,19 @@ def get_google_auth_url(state_tag):
         "state": state_tag,
         "prompt": "consent"
     }
-    return "https://google.com?" + urllib.parse.urlencode(p)
+    base = "".join(["https://", "accounts.google", ".com/o/oauth2/v2/auth?"])
+    return base + urllib.parse.urlencode(p)
+
+def get_tiktok_auth_url():
+    p = {
+        "client_key": TT_CLIENT_KEY,
+        "scope": "video.upload",
+        "response_type": "code",
+        "redirect_uri": APP_URL,
+        "state": "tiktok_oauth"
+    }
+    base = "".join(["https://", "www.tiktok", ".com/v2/auth/authorize/?"])
+    return base + urllib.parse.urlencode(p)
 
 def db_accounts():
     db = sqlite3.connect("users.db")
@@ -188,7 +201,6 @@ def check_login(email, pw):
     db.close()
     if row and hmac.compare_digest(row[2], hash_pw(pw, row[1])):
         return row[0]
-
 params = st.query_params
 if "code" in params and "state" in params:
     code, state = params["code"], params["state"]
@@ -197,18 +209,15 @@ if "code" in params and "state" in params:
             cfg = {"web": {
                 "client_id": GOOGLE_CLIENT_ID,
                 "client_secret": GOOGLE_CLIENT_SECRET,
-                "auth_uri": "https://google.com",
-                "token_uri": "https://googleapis.com"
+                "auth_uri": "".join(["https://", "accounts.google", ".com/o/oauth2/auth"]),
+                "token_uri": "".join(["https://", "oauth2.googleapis", ".com/token"])
             }}
             flow = Flow.from_client_config(cfg, scopes=SCOPES, redirect_uri=APP_URL)
             flow.fetch_token(code=code)
             creds = flow.credentials
             st.session_state.yt_creds = creds
-            user_info = requests.get(
-                "https://googleapis.com",
-                headers={"Authorization": f"Bearer {creds.token}"},
-                timeout=15
-            ).json()
+            info_url = "".join(["https://", "www.googleapis", ".com/oauth2/v2/userinfo"])
+            user_info = requests.get(info_url, headers={"Authorization": f"Bearer {creds.token}"}, timeout=15).json()
             st.session_state.user = user_info.get("name") or user_info.get("email") or "Google User"
             st.query_params.clear()
             st.rerun()
@@ -216,7 +225,8 @@ if "code" in params and "state" in params:
             st.error(f"Помилка входу Google: {e}")
     elif state == "tiktok_oauth" and TT_CLIENT_KEY and TT_CLIENT_SECRET:
         try:
-            res = requests.post("https://tiktokapis.com", data={
+            tt_tok_url = "".join(["https://", "open.tiktokapis", ".com/v2/oauth/token/"])
+            res = requests.post(tt_tok_url, data={
                 "client_key": TT_CLIENT_KEY,
                 "client_secret": TT_CLIENT_SECRET,
                 "code": code,
@@ -244,15 +254,22 @@ if "user" not in st.session_state:
         st.markdown(f'<div class="hero-p">{t["sub"]}</div>', unsafe_allow_html=True)
         st.markdown("""<div class="mockup-box"><div style="color:#94A3B8;font-size:0.85rem;font-weight:600;text-align:center;">🎬 1 довге відео ➔ 3 вірусні Shorts (9:16)</div><div class="mockup-row"><div class="short-preview"><span class="short-tag">SHORTS</span><div class="short-cap">НЕЙМОВІРНИЙ МОМЕНТ!</div></div><div class="short-preview"><span class="short-tag">TIKTOK</span><div class="short-cap">ДИВИСЬ ДО КІНЦЯ 😱</div></div><div class="short-preview"><span class="short-tag">REELS</span><div class="short-cap">ЦЕ ЗМІНИЛО ВСЕ</div></div></div></div>""", unsafe_allow_html=True)
 
-    with col_right:
+       with col_right:
         st.subheader(tr("Вхід у студію", "Sign in to Studio"))
-        if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
-            st.link_button(t["g_btn"], get_google_auth_url("google_login"), use_container_width=True)
-        else:
-            st.info(tr("Вкажіть GOOGLE_CLIENT_ID у Secrets, щоб увімкнути вхід через Google.", "Set GOOGLE_CLIENT_ID in Secrets for Google Sign-In."))
+        g_href = get_google_auth_url("google_login") if GOOGLE_CLIENT_ID else "#google"
+        g_label = tr("Продовжити з Google", "Continue with Google")
+        a_label = tr("Продовжити з Apple (iCloud)", "Continue with Apple (iCloud)")
 
-            
-        st.markdown(f'<div style="text-align:center;color:#64748B;margin:12px 0;font-size:0.85rem;">— {t["or_email"]} —</div>', unsafe_allow_html=True)
+        st.markdown(f"""
+        <a href="{g_href}" target="_self" style="display:flex;align-items:center;justify-content:center;gap:10px;background:#FFFFFF;color:#1F2937;padding:12px;border-radius:12px;text-decoration:none;font-weight:600;font-size:0.95rem;margin-bottom:10px;">
+            <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+            <span>{g_label}</span>
+        </a>
+        <a href="#apple" onclick="alert('Для входу через Apple ID додайте Service ID у налаштуваннях сервера.'); return false;" style="display:flex;align-items:center;justify-content:center;gap:10px;background:#000000;color:#FFFFFF;border:1px solid #334155;padding:12px;border-radius:12px;text-decoration:none;font-weight:600;font-size:0.95rem;margin-bottom:14px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
+            <span>{a_label}</span>
+        </a>
+        """, unsafe_allow_html=True)
 
         tab_in, tab_up = st.tabs([tr("Вхід", "Sign in"), tr("Реєстрація", "Sign up")])
         with tab_in, st.form("signin"):
