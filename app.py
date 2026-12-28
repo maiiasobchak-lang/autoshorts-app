@@ -351,10 +351,11 @@ def download_from_url(url, dest_path):
                 shutil.copyfileobj(r.raw, f, 8 * 1024**2)
 
 def analyze_with_gemini(api_key, video, work, n, duration, language):
+    import base64
     audio_path = os.path.join(work, "audio.mp3")
-    ffmpeg("-i", video, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "24k", audio_path)
-    client = genai.Client(api_key=api_key)
-    uploaded_audio = client.files.upload(file=audio_path)
+    ffmpeg("-i", video, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "16k", audio_path)
+    with open(audio_path, "rb") as f:
+        b64_audio = base64.b64encode(f.read()).decode("utf-8")
 
     prompt = (
         f"Listen to this audio track and find up to {n} most viral, emotional, or funny moments. "
@@ -362,16 +363,26 @@ def analyze_with_gemini(api_key, video, work, n, duration, language):
         f"Write title, description, and exact spoken subtitles in {language}. "
         'Return strictly valid JSON: {"clips":[{"start":12.5,"end":38.0,"title":"...","description":"...","subs":[{"s":12.5,"e":15.0,"t":"exact spoken phrase"}]}]}'
     )
-    res = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=[uploaded_audio, prompt],
-        config=types.GenerateContentConfig(response_mime_type="application/json")
-    )
-    client.files.delete(name=uploaded_audio.name)
-    clips = json.loads(res.text).get("clips", [])
+    url = "".join(["https://", "generativelanguage.googleapis", ".com/v1beta/models/gemini-2.5-flash:generateContent"])
+    headers = {"Content-Type": "application/json"}
+    if api_key.startswith("AIza"):
+        url += f"?key={api_key}"
+    else:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    payload = {
+        "contents": [{"parts": [{"inline_data": {"mime_type": "audio/mp3", "data": b64_audio}}, {"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json"}
+    }
+    r = requests.post(url, headers=headers, json=payload, timeout=180)
+    if r.status_code != 200:
+        raise RuntimeError(f"Gemini ({r.status_code}): {r.text[:400]}")
+    raw_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+    clips = json.loads(raw_text).get("clips", [])
     if not clips:
         raise RuntimeError(tr("ШІ не знайшов підходящих уривків.", "AI could not find suitable clips."))
     return clips[:n]
+
 
 def srt_time(x):
     ms = int(round(x * 1000))
