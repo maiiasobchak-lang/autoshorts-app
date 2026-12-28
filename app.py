@@ -471,9 +471,6 @@ with s_col4:
 
 music_vol = st.slider(t["vol"], 5, 40, 15) if music_choice != t["music_opts"][0] else 0
 ready = (uploaded is not None) or (video_url.startswith("http"))
-
-if st.button(t["start"], type="primary", disabled=not ready, use_container_width=True):
-    if not openai_key:
 if st.button(t["start"], type="primary", disabled=not ready, use_container_width=True):
     if not openai_key:
         st.error(tr("Вкажіть OPENAI_API_KEY у налаштуваннях сервера (Secrets) або в бічній панелі.", "Please set OPENAI_API_KEY in Secrets or sidebar."))
