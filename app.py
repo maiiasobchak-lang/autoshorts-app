@@ -246,14 +246,12 @@ if "user" not in st.session_state:
 
     with col_right:
         st.subheader(tr("Вхід у студію", "Sign in to Studio"))
-              if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
+        if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
             st.link_button(t["g_btn"], get_google_auth_url("google_login"), use_container_width=True)
         else:
             st.info(tr("Вкажіть GOOGLE_CLIENT_ID у Secrets, щоб увімкнути вхід через Google.", "Set GOOGLE_CLIENT_ID in Secrets for Google Sign-In."))
 
-            else:
-                st.info(tr("Додай секцію [auth.apple] у Secrets сервера, щоб увімкнути вхід через Apple.", "Add [auth.apple] in Secrets to enable Apple Sign-In."))
-
+            
         st.markdown(f'<div style="text-align:center;color:#64748B;margin:12px 0;font-size:0.85rem;">— {t["or_email"]} —</div>', unsafe_allow_html=True)
 
         tab_in, tab_up = st.tabs([tr("Вхід", "Sign in"), tr("Реєстрація", "Sign up")])
