@@ -315,7 +315,7 @@ if "user" not in st.session_state:
             pw1 = st.text_input(tr("Пароль (від 8 символів)", "Password (8+ chars)"), type="password", key="r_p1")
             pw2 = st.text_input(tr("Повторіть пароль", "Repeat password"), type="password", key="r_p2")
             if st.form_submit_button(tr("Створити акаунт", "Create Account"), type="primary", use_container_width=True):
-                if not nm or "@" not in em2:
+            if not nm or "@" not in em2:
 def ffmpeg(*args):
     r = subprocess.run([FFMPEG, "-y", *args], capture_output=True, text=True, errors="replace")
     if r.returncode:
