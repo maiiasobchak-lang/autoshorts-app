@@ -3,10 +3,11 @@ import hashlib, hmac, json, math, os, re, secrets, shutil, sqlite3, subprocess, 
 import imageio_ffmpeg
 import requests
 import streamlit as st
+from google import genai
+from google.genai import types
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
-from openai import OpenAI
 
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 
@@ -48,7 +49,7 @@ header[data-testid="stHeader"] {{ background: rgba(11, 13, 20, 0.8) !important; 
 .badge-on {{ display: inline-block; padding: 3px 10px; border-radius: 99px; background: rgba(16, 185, 129, 0.15); color: #34D399; font-size: 0.8rem; font-weight: 600; }}
 .badge-off {{ display: inline-block; padding: 3px 10px; border-radius: 99px; background: rgba(148, 163, 184, 0.12); color: #94A3B8; font-size: 0.8rem; }}
 button[kind="primary"] {{ background: linear-gradient(90deg, #8B5CF6 0%, #EC4899 100%) !important; color: #FFFFFF !important; font-weight: 700 !important; border: none !important; border-radius: 12px !important; min-height: 48px !important; }}
-.stButton button, .stLinkButton a {{ border-radius: 12px !important; min-height: 44px !important; font-weight: 600 !important; }}
+.stButton button, .stLinkButton a {{ border-radius: 12px !important; min-height: 46px !important; font-weight: 600 !important; }}
 [data-testid="stFileUploaderDropzone"] {{ border: 2px dashed rgba(139, 92, 246, 0.5) !important; border-radius: 18px !important; background: rgba(139, 92, 246, 0.05) !important; padding: 32px !important; }}
 #MainMenu, footer {{ visibility: hidden; }}
 </style>""", unsafe_allow_html=True)
@@ -58,6 +59,8 @@ TEXTS = {
         badge="⚡ AI Відео-Студія нового покоління",
         h1="Перетворюй довгі відео на вірусні Shorts та TikTok",
         sub="Завантаж фільм, стрім або встав посилання. ШІ сам знайде найкращі моменти, виріже формат 9:16, додасть субтитри, музику та опублікує у твої соцмережі.",
+        g_btn="Продовжити з Google",
+        a_btn="Продовжити з Apple",
         out="Вийти з акаунту",
         socials="Підключені соцмережі",
         yt_btn="🔴 Підключити YouTube",
@@ -65,11 +68,11 @@ TEXTS = {
         tt_btn="🎵 Підключити TikTok",
         tt_ok="Підключено",
         auto_pub="Автопублікація одразу після нарізки",
-        tab_file="📁 Завантажити файл (до 2 ГБ)",
-        tab_link="🔗 Посилання (YouTube / Google Диск — для файлів 2–10 ГБ)",
-        drop="Перетягни MP4, MOV або MKV сюди (до 2 ГБ)",
+        tab_file="📁 Завантажити файл (до 800 МБ)",
+        tab_link="🔗 Посилання (YouTube / Google Диск — для файлів 1–10 ГБ)",
+        drop="Перетягни MP4, MOV або MKV сюди",
         link_lbl="Встав посилання на відео (YouTube або відкритий файл з Google Диску)",
-        link_hint="💡 Якщо файл важчий за 2 ГБ — завантаж його на Google Диск, відкрий доступ «Усі, хто має посилання» і встав сюди.",
+        link_hint="💡 Якщо файл важчий за 800 МБ — завантаж його на Google Диск, відкрий доступ «Усі, хто має посилання» і встав сюди.",
         cfg_title="⚙️ Налаштування майбутніх кліпів",
         num="Кількість кліпів",
         dur="Тривалість кліпу",
@@ -84,15 +87,16 @@ TEXTS = {
         yt_pub="📺 У YouTube",
         tt_pub="🎵 У TikTok",
         done="Готово!",
-        s1="1/4: Отримую відео та стискаю аудіо...",
-        s2="2/4: ШІ розпізнає мову та емоції...",
-        s3="3/4: Обираю найцікавіші сцени...",
-        s4="4/4: Монтую вертикальний ролик"
+        s1="1/3: Отримую відео та стискаю аудіо...",
+        s2="2/3: Gemini AI слухає відео та шукає топові сцени...",
+        s3="3/3: Монтую вертикальний ролик"
     ),
     "English": dict(
         badge="⚡ Next-Gen AI Video Studio",
         h1="Turn Long Videos into Viral Shorts & TikToks",
         sub="Upload a movie, stream, or paste a link. AI finds viral moments, crops to 9:16, adds captions, music, and auto-posts to your channels.",
+        g_btn="Continue with Google",
+        a_btn="Continue with Apple",
         out="Sign out",
         socials="Connected Channels",
         yt_btn="🔴 Connect YouTube",
@@ -100,11 +104,11 @@ TEXTS = {
         tt_btn="🎵 Connect TikTok",
         tt_ok="Connected",
         auto_pub="Auto-publish right after rendering",
-        tab_file="📁 Upload File (up to 2 GB)",
-        tab_link="🔗 Paste Link (YouTube / Google Drive — for 2–10 GB files)",
-        drop="Drag & drop MP4, MOV, or MKV here (up to 2 GB)",
+        tab_file="📁 Upload File (up to 800 MB)",
+        tab_link="🔗 Paste Link (YouTube / Google Drive — for 1–10 GB files)",
+        drop="Drag & drop MP4, MOV, or MKV here",
         link_lbl="Paste YouTube URL or public Google Drive file link",
-        link_hint="💡 For files over 2 GB, upload to Google Drive (Anyone with the link) and paste the link here.",
+        link_hint="💡 For files over 800 MB, upload to Google Drive (Anyone with the link) and paste the link here.",
         cfg_title="⚙️ Clip Generation Settings",
         num="Number of clips",
         dur="Clip duration",
@@ -119,10 +123,9 @@ TEXTS = {
         yt_pub="📺 Post to YouTube",
         tt_pub="🎵 Post to TikTok",
         done="Done!",
-        s1="1/4: Fetching video & compressing audio...",
-        s2="2/4: AI transcribing speech...",
-        s3="3/4: Selecting best viral moments...",
-        s4="4/4: Rendering vertical clip"
+        s1="1/3: Fetching video & compressing audio...",
+        s2="2/3: Gemini AI transcribing & finding viral scenes...",
+        s3="3/3: Rendering vertical clip"
     )
 }
 def get_secret(key, default=""):
@@ -131,13 +134,13 @@ def get_secret(key, default=""):
     except Exception:
         return default
 
-SERVER_OPENAI_KEY = get_secret("OPENAI_API_KEY")
+SERVER_GEMINI_KEY = get_secret("GEMINI_API_KEY")
 GOOGLE_CLIENT_SECRET = get_secret("GOOGLE_CLIENT_SECRET")
 TT_CLIENT_KEY = get_secret("TIKTOK_CLIENT_KEY")
 TT_CLIENT_SECRET = get_secret("TIKTOK_CLIENT_SECRET")
 
-GOOGLE_CLIENT_ID = "".join(["947881914926-r511sjdeotsn6fn58vn9o4ha3355sd05", ".apps.googleusercontent", ".com"])
-APP_URL = "".join(["https://", "autoshorts-app-zxhuacuxkixht9vmuuyqh9", ".streamlit", ".app"])
+GOOGLE_CLIENT_ID = get_secret("GOOGLE_CLIENT_ID") or "".join(["947881914926-r511sjdeotsn6fn58vn9o4ha3355sd05", ".apps.googleusercontent", ".com"])
+APP_URL = (get_secret("APP_URL") or "".join(["https://", "autoshorts-app-zxhuacuxkixht9vmuuyqh9", ".streamlit", ".app"])).rstrip("/")
 
 G_API = "".join(["https://", "www.googleapis", ".com"])
 SCOPES = [
@@ -257,22 +260,43 @@ if "user" not in st.session_state:
     with col_right:
         st.subheader(tr("Вхід у студію", "Sign in to Studio"))
 
-        # Кнопка Google (нативна, не блокується браузером)
+        svg_ns = "".join(["http://", "www.w3", ".org/2000/svg"])
+        st.markdown(f"""<style>
+        .stLinkButton a {{
+            background-color: #FFFFFF !important;
+            color: #111827 !important;
+            border: 1px solid #E5E7EB !important;
+            padding-left: 38px !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 48 48'%3E%3Cpath fill='%23EA4335' d='M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z'/%3E%3Cpath fill='%234285F4' d='M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z'/%3E%3Cpath fill='%23FBBC05' d='M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z'/%3E%3Cpath fill='%2334A853' d='M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'/%3E%3C/svg%3E") !important;
+            background-repeat: no-repeat !important;
+            background-position: 18px center !important;
+            background-size: 20px 20px !important;
+        }}
+        div[data-testid="stVerticalBlock"] > div:has(button[kind="secondary"]) button {{
+            background-color: #000000 !important;
+            color: #FFFFFF !important;
+            border: 1px solid #334155 !important;
+            padding-left: 38px !important;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='{svg_ns}' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z'/%3E%3C/svg%3E") !important;
+            background-repeat: no-repeat !important;
+            background-position: 18px center !important;
+            background-size: 20px 20px !important;
+        }}
+        </style>""", unsafe_allow_html=True)
+
         if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
-            st.link_button(tr("🔵 Продовжити з Google", "🔵 Continue with Google"), get_google_auth_url("google_login"), use_container_width=True)
+            st.link_button(t["g_btn"], get_google_auth_url("google_login"), use_container_width=True)
         else:
             st.warning(tr("Додайте ключі Google у Secrets для входу.", "Add Google keys in Secrets to sign in."))
 
-        # Кнопка Apple
         apple_ready = "auth" in getattr(st, "secrets", {}) and "apple" in st.secrets.get("auth", {})
-        if st.button(tr("🍎 Продовжити з Apple", "🍎 Continue with Apple"), use_container_width=True):
+        if st.button(t["a_btn"], use_container_width=True):
             if apple_ready:
                 st.login("apple")
             else:
                 st.toast(tr("Для входу через Apple потрібен Apple Developer Service ID у Secrets", "Apple Sign-In requires Apple Service ID in Secrets"), icon="🍎")
 
         st.markdown(f'<div style="text-align:center;color:#64748B;margin:10px 0;font-size:0.85rem;">— {tr("або увійдіть за допомогою пошти", "or sign in with email")} —</div>', unsafe_allow_html=True)
-
 
         tab_in, tab_up = st.tabs([tr("Вхід", "Sign in"), tr("Реєстрація", "Sign up")])
         with tab_in, st.form("signin"):
@@ -292,15 +316,6 @@ if "user" not in st.session_state:
             pw2 = st.text_input(tr("Повторіть пароль", "Repeat password"), type="password", key="r_p2")
             if st.form_submit_button(tr("Створити акаунт", "Create Account"), type="primary", use_container_width=True):
                 if not nm or "@" not in em2:
-                    st.error(tr("Введіть ім'я та коректний email.", "Enter name and valid email."))
-                elif len(pw1) < 8 or pw1 != pw2:
-                    st.error(tr("Паролі не збігаються (мінімум 8 символів).", "Passwords must match (8+ chars)."))
-                elif not register(nm, em2, pw1):
-                    st.error(tr("Цей email вже зареєстровано.", "Email already registered."))
-                else:
-                    st.session_state.user = nm
-                    st.rerun()
-    st.stop()
 def ffmpeg(*args):
     r = subprocess.run([FFMPEG, "-y", *args], capture_output=True, text=True, errors="replace")
     if r.returncode:
@@ -323,53 +338,38 @@ def download_from_url(url, dest_path):
             with open(dest_path, "wb") as f:
                 shutil.copyfileobj(r.raw, f, 8 * 1024**2)
 
-def transcribe(client, video, work):
-    ffmpeg("-i", video, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "24k",
-           "-f", "segment", "-segment_time", "1200", os.path.join(work, "audio_%03d.mp3"))
-    segments = []
-    for i, name in enumerate(sorted(f for f in os.listdir(work) if f.startswith("audio_"))):
-        with open(os.path.join(work, name), "rb") as f:
-            res = client.audio.transcriptions.create(model="whisper-1", file=f, response_format="verbose_json")
-        segments += [(s.start + i * 1200, s.end + i * 1200, s.text.strip()) for s in (res.segments or [])]
-    if not segments:
-        raise RuntimeError(tr("У відео не знайдено мовлення.", "No speech found in video."))
-    return segments
+def analyze_with_gemini(api_key, video, work, n, duration, language):
+    audio_path = os.path.join(work, "audio.mp3")
+    ffmpeg("-i", video, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "24k", audio_path)
+    client = genai.Client(api_key=api_key)
+    uploaded_audio = client.files.upload(file=audio_path)
 
-def find_clips(client, segments, n, duration, language):
-    blocks, cur = [], ""
-    for s, e, text in segments:
-        line = f"[{s:.1f}-{e:.1f}] {text}\n"
-        if len(cur) + len(line) > 15000:
-            blocks.append(cur)
-            cur = ""
-        cur += line
-    blocks.append(cur)
-    found = []
-    for block in blocks:
-        prompt = (f"Find up to {n} most viral moments, each {duration}. Times in seconds. "
-                  f"Title & description in {language}. Return JSON: "
-                  '{"clips":[{"start":0,"end":0,"title":"","description":"","score":0}]}, score 1-100.\n' + block)
-        res = client.chat.completions.create(model="gpt-4o-mini", response_format={"type": "json_object"},
-                                             messages=[{"role": "user", "content": prompt}])
-        found += json.loads(res.choices[0].message.content).get("clips", [])
-    total = segments[-1][1]
-    good = []
-    for c in sorted(found, key=lambda c: float(c.get("score", 0)), reverse=True):
-        start, end = max(0.0, float(c["start"])), min(total, float(c["end"]))
-        if 5 <= end - start <= 90 and all(end <= g["start"] or start >= g["end"] for g in good):
-            good.append({**c, "start": start, "end": end})
-    if not good:
+    prompt = (
+        f"Listen to this audio track and find up to {n} most viral, emotional, or funny moments. "
+        f"Each clip must be {duration} long. "
+        f"Write title, description, and exact spoken subtitles in {language}. "
+        'Return strictly valid JSON: {"clips":[{"start":12.5,"end":38.0,"title":"...","description":"...","subs":[{"s":12.5,"e":15.0,"t":"exact spoken phrase"}]}]}'
+    )
+    res = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=[uploaded_audio, prompt],
+        config=types.GenerateContentConfig(response_mime_type="application/json")
+    )
+    client.files.delete(name=uploaded_audio.name)
+    clips = json.loads(res.text).get("clips", [])
+    if not clips:
         raise RuntimeError(tr("ШІ не знайшов підходящих уривків.", "AI could not find suitable clips."))
-    return good[:n]
+    return clips[:n]
 
 def srt_time(x):
     ms = int(round(x * 1000))
     return f"{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}"
 
-def render(video, clip, segments, srt, out, music_choice, music_vol):
-    start, end = clip["start"], clip["end"]
+def render(video, clip, srt, out, music_choice, music_vol):
+    start, end = float(clip["start"]), float(clip["end"])
     dur = end - start
-    lines = [(max(0, s - start), min(dur, e - start), x) for s, e, x in segments if e > start and s < end]
+    raw_subs = clip.get("subs", [])
+    lines = [(max(0, float(x["s"]) - start), min(dur, float(x["e"]) - start), x["t"]) for x in raw_subs if float(x["e"]) > start and float(x["s"]) < end]
     with open(srt, "w", encoding="utf-8") as f:
         f.write("\n".join(f"{i}\n{srt_time(s)} --> {srt_time(e)}\n{x.upper()}\n" for i, (s, e, x) in enumerate(lines, 1)))
     path = srt.replace("\\", "/").replace(":", "\\:")
@@ -378,7 +378,8 @@ def render(video, clip, segments, srt, out, music_choice, music_vol):
           f"[bg][fg]overlay=(W-w)/2:(H-h)/2,subtitles='{path}':force_style='FontName=Arial,FontSize=15,"
           "PrimaryColour=&H0000FFFF,Outline=2,Alignment=2,MarginV=65'[v]")
 
-    if music_choice != t["music_opts"][0]:
+    no_music = t["music_opts"][0]
+    if music_choice != no_music:
         vol = music_vol / 100.0
         freq = "110" if "Action" in music_choice or "Енергійний" in music_choice else ("75" if "Драма" in music_choice or "Dramatic" in music_choice else "220")
         af = f"aevalsrc=0.15*sin(2*PI*{freq}*t)+0.08*sin(2*PI*{int(freq)*1.5}*t):s=44100:d={dur}[bgm];[bgm]volume={vol}[bgmv];[0:a][bgmv]amix=inputs=2:duration=first[aout]"
@@ -418,7 +419,6 @@ def upload_tiktok(path, token):
                 "Content-Type": "video/mp4", "Content-Range": f"bytes {first}-{first+len(data)-1}/{size}"})
             if r.status_code not in (200, 201, 206):
                 raise RuntimeError(f"TikTok: {r.text}")
-
 with st.sidebar:
     st.markdown(f"### 👋 {st.session_state.user}")
     if st.button(t["out"], use_container_width=True):
@@ -432,7 +432,7 @@ with st.sidebar:
         st.markdown(f'<div class="acc-card"><b>YouTube</b> <span class="badge-on">● {t["yt_ok"]}</span></div>', unsafe_allow_html=True)
     else:
         st.markdown(f'<div class="acc-card"><b>YouTube</b> <span class="badge-off">○ Не підключено</span></div>', unsafe_allow_html=True)
-    if GOOGLE_CLIENT_ID:
+        if GOOGLE_CLIENT_ID:
             st.link_button(t["yt_btn"], get_google_auth_url("youtube_oauth"), use_container_width=True)
     yt_priv = st.selectbox(tr("Доступ відео", "Visibility"), ["public", "private", "unlisted"], index=0)
 
@@ -447,9 +447,9 @@ with st.sidebar:
 
     st.write("")
     auto_publish = st.toggle(t["auto_pub"], value=False)
-    openai_key = SERVER_OPENAI_KEY or st.text_input("OpenAI API Key", type="password")
+    gemini_key = SERVER_GEMINI_KEY or st.text_input("Gemini API Key (Free)", type="password")
 
-st.markdown(f'<div class="hero-h1" style="font-size:2.2rem;">🎬 AutoShorts AI Studio</div>', unsafe_allow_html=True)
+st.markdown('<div class="hero-h1" style="font-size:2.2rem;">🎬 AutoShorts AI Studio</div>', unsafe_allow_html=True)
 st.markdown(f'<div class="hero-p" style="margin-bottom:16px;">{t["sub"]}</div>', unsafe_allow_html=True)
 
 tab_f, tab_u = st.tabs([t["tab_file"], t["tab_link"]])
@@ -472,37 +472,37 @@ with s_col3:
 with s_col4:
     music_choice = st.selectbox(t["music"], t["music_opts"], index=0)
 
-music_vol = st.slider(t["vol"], 5, 40, 15) if music_choice != t["music_opts"][0] else 0
+no_music = t["music_opts"][0]
+music_vol = st.slider(t["vol"], 5, 40, 15) if music_choice != no_music else 0
 ready = (uploaded is not None) or (video_url.startswith("http"))
+
 if st.button(t["start"], type="primary", disabled=not ready, use_container_width=True):
-    if not openai_key:
-        st.error(tr("Вкажіть OPENAI_API_KEY у налаштуваннях сервера (Secrets) або в бічній панелі.", "Please set OPENAI_API_KEY in Secrets or sidebar."))
+    if not gemini_key:
+        st.error(tr("Вкажіть безкоштовний GEMINI_API_KEY у Secrets або в бічній панелі.", "Please enter free GEMINI_API_KEY in Secrets or sidebar."))
     else:
         if "work" in st.session_state:
             shutil.rmtree(st.session_state.work, ignore_errors=True)
         work = st.session_state.work = tempfile.mkdtemp()
         st.session_state.clips = []
-        bar = st.progress(5, t["s1"])
+        bar = st.progress(10, t["s1"])
         source = os.path.join(work, "source.mp4")
         try:
             if uploaded:
-                source = os.path.join(work, "source" + os.path.splitext(uploaded.name)[1].lower())
+                ext = os.path.splitext(uploaded.name)[1].lower()
+                source = os.path.join(work, "source" + ext)
                 uploaded.seek(0)
                 with open(source, "wb") as f:
                     shutil.copyfileobj(uploaded, f, 8 * 1024**2)
             else:
                 download_from_url(video_url, source)
 
-            client = OpenAI(api_key=openai_key)
-            bar.progress(25, t["s2"])
-            segments = transcribe(client, source, work)
-            bar.progress(55, t["s3"])
-            clips = find_clips(client, segments, num, duration, "Ukrainian" if sub_lang == "Українська" else "English")
+            bar.progress(35, t["s2"])
+            clips = analyze_with_gemini(gemini_key, source, work, num, duration, "Ukrainian" if sub_lang == "Українська" else "English")
 
             for i, clip in enumerate(clips):
-                bar.progress(60 + 38 * i // len(clips), f"{t['s4']} {i+1}/{len(clips)}...")
+                bar.progress(60 + 38 * i // len(clips), f"{t['s3']} {i+1}/{len(clips)}...")
                 out = os.path.join(work, f"short_{i+1}.mp4")
-                render(source, clip, segments, os.path.join(work, f"clip_{i}.srt"), out, music_choice, music_vol)
+                render(source, clip, os.path.join(work, f"clip_{i}.srt"), out, music_choice, music_vol)
                 st.session_state.clips.append({**clip, "path": out, "id": uuid.uuid4().hex})
 
                 if auto_publish:
