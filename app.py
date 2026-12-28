@@ -411,13 +411,13 @@ with st.sidebar:
         st.markdown(f'**YouTube** <span class="badge-on">● {t["yt_ok"]}</span>', unsafe_allow_html=True)
     else:
         st.markdown('**YouTube** <span class="badge-off">○ Не підключено</span>', unsafe_allow_html=True)
-                if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
+        if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
             st.link_button(t["yt_btn"], get_google_auth_url("youtube_oauth"), use_container_width=True)
         else:
             if st.button(t["yt_btn"], key="yt_setup_btn", use_container_width=True):
                 st.info(tr("Додай GOOGLE_CLIENT_ID та GOOGLE_CLIENT_SECRET у Secrets сервера.", "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in server Secrets."))
 
-                st.info(tr("Додай YOUTUBE_CLIENT_ID та YOUTUBE_CLIENT_SECRET у Secrets сервера, щоб кнопка перекидала на вхід у Google.", "Add YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET in server Secrets."))
+                
     yt_priv = st.selectbox(tr("Доступ відео", "Visibility"), ["public", "private", "unlisted"], index=0)
     st.markdown('</div>', unsafe_allow_html=True)
 
