@@ -132,11 +132,12 @@ def get_secret(key, default=""):
         return default
 
 SERVER_OPENAI_KEY = get_secret("OPENAI_API_KEY")
-GOOGLE_CLIENT_ID = get_secret("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = get_secret("GOOGLE_CLIENT_SECRET")
 TT_CLIENT_KEY = get_secret("TIKTOK_CLIENT_KEY")
 TT_CLIENT_SECRET = get_secret("TIKTOK_CLIENT_SECRET")
-APP_URL = get_secret("APP_URL", "".join(["https://", "autoshorts-app-zxhuacuxkixht9vmuuyqh9", ".streamlit.app"])).rstrip("/")
+
+GOOGLE_CLIENT_ID = "".join(["947881914926-r511sjdeotsn6fn58vn9o4ha3355sd05", ".apps.googleusercontent", ".com"])
+APP_URL = "".join(["https://", "autoshorts-app-zxhuacuxkixht9vmuuyqh9", ".streamlit", ".app"])
 
 G_API = "".join(["https://", "www.googleapis", ".com"])
 SCOPES = [
