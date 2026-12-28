@@ -298,7 +298,7 @@ if "user" not in st.session_state:
 
         st.markdown(f'<div style="text-align:center;color:#64748B;margin:10px 0;font-size:0.85rem;">— {tr("або увійдіть за допомогою пошти", "or sign in with email")} —</div>', unsafe_allow_html=True)
 
-        tab_in, tab_up = st.tabs([tr("Вхід", "Sign in"), tr("Реєстрація", "Sign up")])
+                tab_in, tab_up = st.tabs([tr("Вхід", "Sign in"), tr("Реєстрація", "Sign up")])
         with tab_in, st.form("signin"):
             em = st.text_input("Email").strip().lower()
             pw = st.text_input(tr("Пароль", "Password"), type="password")
@@ -309,7 +309,7 @@ if "user" not in st.session_state:
                     st.rerun()
                 st.error(tr("Невірний email або пароль.", "Invalid email or password."))
 
-               with tab_up, st.form("signup"):
+        with tab_up, st.form("signup"):
             nm = st.text_input(tr("Ім'я", "Name")).strip()
             em2 = st.text_input("Email", key="r_em").strip().lower()
             pw1 = st.text_input(tr("Пароль (від 8 символів)", "Password (8+ chars)"), type="password", key="r_p1")
@@ -325,6 +325,7 @@ if "user" not in st.session_state:
                     st.session_state.user = nm
                     st.rerun()
     st.stop()
+
 
 
 def ffmpeg(*args):
