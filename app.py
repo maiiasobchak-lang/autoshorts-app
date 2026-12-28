@@ -28,28 +28,29 @@ if not os.path.exists(".streamlit/config.toml"):
 
 st.set_page_config(page_title="AutoShorts AI Studio", page_icon="⚡", layout="wide")
 
-st.markdown("""<style>
-@import url('https://googleapis.com');
-html, body, [class*="st-"]:not([data-testid="stIconMaterial"]) { font-family: 'Plus Jakarta Sans', sans-serif; }
-.stApp { background: radial-gradient(circle at 15% 15%, #1E163B 0%, #0B0D14 45%, #07090E 100%); }
-header[data-testid="stHeader"] { background: rgba(11, 13, 20, 0.8) !important; backdrop-filter: blur(12px); }
-[data-testid="stSidebar"] { background: rgba(19, 23, 34, 0.88) !important; backdrop-filter: blur(16px); border-right: 1px solid rgba(255,255,255,0.08); }
-.block-container { max-width: 1200px; padding-top: 2rem; }
-.brand-badge { display: inline-block; padding: 6px 14px; border-radius: 99px; background: rgba(139, 92, 246, 0.15); border: 1px solid rgba(139, 92, 246, 0.4); color: #C4B5FD; font-size: 0.85rem; font-weight: 600; margin-bottom: 12px; }
-.hero-h1 { font-size: 2.6rem; font-weight: 800; line-height: 1.15; background: linear-gradient(135deg, #FFFFFF 0%, #C4B5FD 50%, #38BDF8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 12px; }
-.hero-p { font-size: 1.05rem; color: #94A3B8; line-height: 1.6; margin-bottom: 24px; }
-.mockup-box { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 24px; padding: 24px; margin-top: 10px; }
-.mockup-row { display: flex; gap: 14px; justify-content: center; margin-top: 16px; }
-.short-preview { width: 120px; height: 210px; border-radius: 16px; background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%); border: 2px solid rgba(139, 92, 246, 0.5); position: relative; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
-.short-tag { position: absolute; top: 10px; left: 10px; background: #EF4444; color: white; font-size: 0.65rem; font-weight: 800; padding: 2px 7px; border-radius: 6px; }
-.short-cap { background: #FACC15; color: #000; font-weight: 800; font-size: 0.72rem; text-align: center; padding: 4px; border-radius: 6px; text-transform: uppercase; }
-.acc-card { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
-.badge-on { display: inline-block; padding: 3px 10px; border-radius: 99px; background: rgba(16, 185, 129, 0.15); color: #34D399; font-size: 0.8rem; font-weight: 600; }
-.badge-off { display: inline-block; padding: 3px 10px; border-radius: 99px; background: rgba(148, 163, 184, 0.12); color: #94A3B8; font-size: 0.8rem; }
-button[kind="primary"] { background: linear-gradient(90deg, #8B5CF6 0%, #EC4899 100%) !important; color: #FFFFFF !important; font-weight: 700 !important; border: none !important; border-radius: 12px !important; min-height: 48px !important; }
-.stButton button, .stLinkButton a { border-radius: 12px !important; min-height: 44px !important; font-weight: 600 !important; }
-[data-testid="stFileUploaderDropzone"] { border: 2px dashed rgba(139, 92, 246, 0.5) !important; border-radius: 18px !important; background: rgba(139, 92, 246, 0.05) !important; padding: 32px !important; }
-#MainMenu, footer { visibility: hidden; }
+FONT_URL = "".join(["https://", "fonts.googleapis", ".com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap"])
+st.markdown(f"""<style>
+@import url('{FONT_URL}');
+html, body, [class*="st-"]:not([data-testid="stIconMaterial"]) {{ font-family: 'Plus Jakarta Sans', sans-serif; }}
+.stApp {{ background: radial-gradient(circle at 15% 15%, #1E163B 0%, #0B0D14 45%, #07090E 100%); }}
+header[data-testid="stHeader"] {{ background: rgba(11, 13, 20, 0.8) !important; backdrop-filter: blur(12px); }}
+[data-testid="stSidebar"] {{ background: rgba(19, 23, 34, 0.88) !important; backdrop-filter: blur(16px); border-right: 1px solid rgba(255,255,255,0.08); }}
+.block-container {{ max-width: 1200px; padding-top: 2rem; }}
+.brand-badge {{ display: inline-block; padding: 6px 14px; border-radius: 99px; background: rgba(139, 92, 246, 0.15); border: 1px solid rgba(139, 92, 246, 0.4); color: #C4B5FD; font-size: 0.85rem; font-weight: 600; margin-bottom: 12px; }}
+.hero-h1 {{ font-size: 2.6rem; font-weight: 800; line-height: 1.15; background: linear-gradient(135deg, #FFFFFF 0%, #C4B5FD 50%, #38BDF8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 12px; }}
+.hero-p {{ font-size: 1.05rem; color: #94A3B8; line-height: 1.6; margin-bottom: 24px; }}
+.mockup-box {{ background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 24px; padding: 24px; margin-top: 10px; }}
+.mockup-row {{ display: flex; gap: 14px; justify-content: center; margin-top: 16px; }}
+.short-preview {{ width: 120px; height: 210px; border-radius: 16px; background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%); border: 2px solid rgba(139, 92, 246, 0.5); position: relative; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }}
+.short-tag {{ position: absolute; top: 10px; left: 10px; background: #EF4444; color: white; font-size: 0.65rem; font-weight: 800; padding: 2px 7px; border-radius: 6px; }}
+.short-cap {{ background: #FACC15; color: #000; font-weight: 800; font-size: 0.72rem; text-align: center; padding: 4px; border-radius: 6px; text-transform: uppercase; }}
+.acc-card {{ background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 14px; padding: 14px; margin-bottom: 10px; }}
+.badge-on {{ display: inline-block; padding: 3px 10px; border-radius: 99px; background: rgba(16, 185, 129, 0.15); color: #34D399; font-size: 0.8rem; font-weight: 600; }}
+.badge-off {{ display: inline-block; padding: 3px 10px; border-radius: 99px; background: rgba(148, 163, 184, 0.12); color: #94A3B8; font-size: 0.8rem; }}
+button[kind="primary"] {{ background: linear-gradient(90deg, #8B5CF6 0%, #EC4899 100%) !important; color: #FFFFFF !important; font-weight: 700 !important; border: none !important; border-radius: 12px !important; min-height: 48px !important; }}
+.stButton button, .stLinkButton a {{ border-radius: 12px !important; min-height: 44px !important; font-weight: 600 !important; }}
+[data-testid="stFileUploaderDropzone"] {{ border: 2px dashed rgba(139, 92, 246, 0.5) !important; border-radius: 18px !important; background: rgba(139, 92, 246, 0.05) !important; padding: 32px !important; }}
+#MainMenu, footer {{ visibility: hidden; }}
 </style>""", unsafe_allow_html=True)
 
 TEXTS = {
@@ -57,9 +58,6 @@ TEXTS = {
         badge="⚡ AI Відео-Студія нового покоління",
         h1="Перетворюй довгі відео на вірусні Shorts та TikTok",
         sub="Завантаж фільм, стрім або встав посилання. ШІ сам знайде найкращі моменти, виріже формат 9:16, додасть субтитри, музику та опублікує у твої соцмережі.",
-        g_btn="🔵 Продовжити з Google",
-        a_btn="🍎 Продовжити з Apple",
-        or_email="або через електронну пошту",
         out="Вийти з акаунту",
         socials="Підключені соцмережі",
         yt_btn="🔴 Підключити YouTube",
@@ -67,11 +65,11 @@ TEXTS = {
         tt_btn="🎵 Підключити TikTok",
         tt_ok="Підключено",
         auto_pub="Автопублікація одразу після нарізки",
-        tab_file="📁 Завантажити файл (до 1.5 ГБ)",
-        tab_link="🔗 Посилання (YouTube / Google Диск — для файлів 2+ ГБ)",
-        drop="Перетягни MP4, MOV або MKV сюди",
-        link_lbl="Встав посилання на відео (YouTube або пряме посилання на файл з Google Диску)",
-        link_hint="💡 Для фільмів розміром 1.8 – 10 ГБ використовуй саме вкладку «Посилання» — сервер завантажить файл напряму без перевантаження пам'яті.",
+        tab_file="📁 Завантажити файл (до 2 ГБ)",
+        tab_link="🔗 Посилання (YouTube / Google Диск — для файлів 2–10 ГБ)",
+        drop="Перетягни MP4, MOV або MKV сюди (до 2 ГБ)",
+        link_lbl="Встав посилання на відео (YouTube або відкритий файл з Google Диску)",
+        link_hint="💡 Якщо файл важчий за 2 ГБ — завантаж його на Google Диск, відкрий доступ «Усі, хто має посилання» і встав сюди.",
         cfg_title="⚙️ Налаштування майбутніх кліпів",
         num="Кількість кліпів",
         dur="Тривалість кліпу",
@@ -95,9 +93,6 @@ TEXTS = {
         badge="⚡ Next-Gen AI Video Studio",
         h1="Turn Long Videos into Viral Shorts & TikToks",
         sub="Upload a movie, stream, or paste a link. AI finds viral moments, crops to 9:16, adds captions, music, and auto-posts to your channels.",
-        g_btn="🔵 Continue with Google",
-        a_btn="🍎 Continue with Apple",
-        or_email="or continue with email",
         out="Sign out",
         socials="Connected Channels",
         yt_btn="🔴 Connect YouTube",
@@ -105,11 +100,11 @@ TEXTS = {
         tt_btn="🎵 Connect TikTok",
         tt_ok="Connected",
         auto_pub="Auto-publish right after rendering",
-        tab_file="📁 Upload File (up to 1.5 GB)",
-        tab_link="🔗 Paste Link (YouTube / Google Drive — best for 2+ GB files)",
-        drop="Drag & drop MP4, MOV, or MKV here",
-        link_lbl="Paste YouTube URL or direct Google Drive file link",
-        link_hint="💡 For heavy movies (1.8 – 10 GB), use the Link tab — the server downloads directly without browser memory limits.",
+        tab_file="📁 Upload File (up to 2 GB)",
+        tab_link="🔗 Paste Link (YouTube / Google Drive — for 2–10 GB files)",
+        drop="Drag & drop MP4, MOV, or MKV here (up to 2 GB)",
+        link_lbl="Paste YouTube URL or public Google Drive file link",
+        link_hint="💡 For files over 2 GB, upload to Google Drive (Anyone with the link) and paste the link here.",
         cfg_title="⚙️ Clip Generation Settings",
         num="Number of clips",
         dur="Clip duration",
@@ -201,6 +196,7 @@ def check_login(email, pw):
     db.close()
     if row and hmac.compare_digest(row[2], hash_pw(pw, row[1])):
         return row[0]
+
 params = st.query_params
 if "code" in params and "state" in params:
     code, state = params["code"], params["state"]
@@ -240,16 +236,15 @@ if "code" in params and "state" in params:
         except Exception as e:
             st.error(f"Помилка входу TikTok: {e}")
 
-
-lang_ui = st.sidebar.radio("🌐 Мова / Language", list(TEXTS), horizontal=True)
+top_l, top_r = st.columns([5, 1])
+with top_r:
+    lang_ui = st.selectbox("🌐", list(TEXTS), label_visibility="collapsed")
 t = TEXTS[lang_ui]
 uk = lang_ui == "Українська"
 def tr(ua, en): return ua if uk else en
 
-if "auth" in getattr(st, "secrets", {}) and getattr(st.user, "is_logged_in", False) and "user" not in st.session_state:
-    st.session_state.user = st.user.get("name") or st.user.get("email") or "Google User"
-
 if "user" not in st.session_state:
+    st.markdown("<style>[data-testid='stSidebar']{display:none;}</style>", unsafe_allow_html=True)
     col_left, col_right = st.columns([1.25, 1], gap="large")
 
     with col_left:
@@ -311,7 +306,7 @@ def ffmpeg(*args):
 def download_from_url(url, dest_path):
     gdrive_match = re.search(r"drive\.google\.com/file/d/([a-zA-Z0-9_-]+)", url)
     if gdrive_match:
-        url = f"https://google.com{gdrive_match.group(1)}"
+        url = "".join(["https://", "drive.google", ".com/uc?export=download&confirm=t&id="]) + gdrive_match.group(1)
 
     if "youtube.com" in url or "youtu.be" in url:
         cmd = ["yt-dlp", "-f", "bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]/best[ext=mp4]/best",
@@ -398,13 +393,14 @@ def upload_youtube(path, title, desc, privacy):
             "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}}
     res = yt.videos().insert(part="snippet,status", body=body,
                              media_body=MediaFileUpload(path, mimetype="video/mp4", resumable=True)).execute()
-    return f"https://youtube.com{res['id']}"
+    return "".join(["https://", "youtube", ".com/shorts/"]) + res["id"]
 
 def upload_tiktok(path, token):
     size = os.path.getsize(path)
     chunk = size if size <= 64 * 1024**2 else 32 * 1024**2
     count = math.ceil(size / chunk)
-    res = requests.post("https://tiktokapis.com", timeout=60,
+    tt_init = "".join(["https://", "open.tiktokapis", ".com/v2/post/publish/inbox/video/init/"])
+    res = requests.post(tt_init, timeout=60,
                         headers={"Authorization": f"Bearer {token}"},
                         json={"source_info": {"source": "FILE_UPLOAD", "video_size": size,
                                               "chunk_size": chunk, "total_chunk_count": count}}).json()
@@ -424,6 +420,7 @@ with st.sidebar:
     st.markdown(f"### 👋 {st.session_state.user}")
     if st.button(t["out"], use_container_width=True):
         st.session_state.clear()
+        st.rerun()
 
     st.divider()
     st.markdown(f"#### {t['socials']}")
@@ -445,21 +442,7 @@ with st.sidebar:
         tt_href = get_tiktok_auth_url() if TT_CLIENT_KEY else "".join(["https://", "www.tiktok", ".com/login"])
         st.markdown(f'<a href="{tt_href}" target="_top" style="display:block;text-align:center;background:#111827;color:#FFFFFF;border:1px solid #374151;padding:10px;border-radius:10px;text-decoration:none;font-weight:600;">{t["tt_btn"]}</a>', unsafe_allow_html=True)
 
-    st.markdown('<div class="acc-card">', unsafe_allow_html=True)
-    if "tt_token" in st.session_state:
-        st.markdown(f'**TikTok** <span class="badge-on">● {t["tt_ok"]}</span>', unsafe_allow_html=True)
-    else:
-        st.markdown('**TikTok** <span class="badge-off">○ Не підключено</span>', unsafe_allow_html=True)
-        if TT_CLIENT_KEY and TT_CLIENT_SECRET:
-            tt_url = (f"https://tiktok.com{TT_CLIENT_KEY}"
-                      f"&scope=video.upload&response_type=code&redirect_uri={urllib.parse.quote(APP_URL)}"
-                      f"&state=tiktok_oauth")
-            st.link_button(t["tt_btn"], tt_url, use_container_width=True)
-        else:
-            if st.button(t["tt_btn"], key="tt_setup_btn", use_container_width=True):
-                st.info(tr("Додай TIKTOK_CLIENT_KEY та TIKTOK_CLIENT_SECRET у Secrets сервера, щоб кнопка перекидала на вхід у TikTok.", "Add TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET in server Secrets."))
-    st.markdown('</div>', unsafe_allow_html=True)
-
+    st.write("")
     auto_publish = st.toggle(t["auto_pub"], value=False)
     openai_key = SERVER_OPENAI_KEY or st.text_input("OpenAI API Key", type="password")
 
@@ -468,6 +451,7 @@ st.markdown(f'<div class="hero-p" style="margin-bottom:16px;">{t["sub"]}</div>',
 
 tab_f, tab_u = st.tabs([t["tab_file"], t["tab_link"]])
 uploaded, video_url = None, ""
+
 with tab_f:
     uploaded = st.file_uploader(t["drop"], type=["mp4", "mov", "mkv"])
 with tab_u:
@@ -490,73 +474,3 @@ ready = (uploaded is not None) or (video_url.startswith("http"))
 
 if st.button(t["start"], type="primary", disabled=not ready, use_container_width=True):
     if not openai_key:
-        st.error(tr("Вкажіть OPENAI_API_KEY у налаштуваннях сервера (Secrets) або в бічній панелі.", "Please set OPENAI_API_KEY in Secrets or sidebar."))
-    else:
-        if "work" in st.session_state:
-            shutil.rmtree(st.session_state.work, ignore_errors=True)
-        work = st.session_state.work = tempfile.mkdtemp()
-        st.session_state.clips = []
-        bar = st.progress(5, t["s1"])
-        source = os.path.join(work, "source.mp4")
-        try:
-            if uploaded:
-                source = os.path.join(work, "source" + os.path.splitext(uploaded.name)[1].lower())
-                uploaded.seek(0)
-                with open(source, "wb") as f:
-                    shutil.copyfileobj(uploaded, f, 8 * 1024**2)
-            else:
-                download_from_url(video_url, source)
-
-            client = OpenAI(api_key=openai_key)
-            bar.progress(25, t["s2"])
-            segments = transcribe(client, source, work)
-            bar.progress(55, t["s3"])
-            clips = find_clips(client, segments, num, duration, "Ukrainian" if sub_lang == "Українська" else "English")
-
-            for i, clip in enumerate(clips):
-                bar.progress(60 + 38 * i // len(clips), f"{t['s4']} {i+1}/{len(clips)}...")
-                out = os.path.join(work, f"short_{i+1}.mp4")
-                render(source, clip, segments, os.path.join(work, f"clip_{i}.srt"), out, music_choice, music_vol)
-                st.session_state.clips.append({**clip, "path": out, "id": uuid.uuid4().hex})
-
-                if auto_publish:
-                    if "yt_creds" in st.session_state:
-                        upload_youtube(out, clip.get("title", "Short"), clip.get("description", ""), yt_priv)
-                    if "tt_token" in st.session_state:
-                        upload_tiktok(out, st.session_state.tt_token)
-
-            bar.progress(100, t["done"])
-        except Exception as e:
-            st.error(f"❌ {e}")
-        finally:
-            if os.path.exists(source):
-                os.remove(source)
-
-clips = st.session_state.get("clips", [])
-if clips:
-    st.divider()
-    st.markdown(f"### {t['clips']}")
-    cols = st.columns(3)
-    for i, c in enumerate(clips):
-        with cols[i % 3], st.container(border=True):
-            st.video(c["path"])
-            title = st.text_input("Title", c.get("title", ""), key="t" + c["id"])
-            desc = st.text_area("Description", c.get("description", ""), key="d" + c["id"])
-            b1, b2, b3 = st.columns(3)
-            with b1:
-                if os.path.exists(c["path"]):
-                    with open(c["path"], "rb") as f:
-                        st.download_button(t["save"], f, f"AutoShort_{i+1}.mp4", "video/mp4", key="s" + c["id"], use_container_width=True)
-            with b2:
-                if st.button(t["yt_pub"], key="y" + c["id"], disabled="yt_creds" not in st.session_state, use_container_width=True):
-                    try:
-                        st.success(upload_youtube(c["path"], title, desc, yt_priv))
-                    except Exception as e:
-                        st.error(f"YouTube: {e}")
-            with b3:
-                if st.button(t["tt_pub"], key="k" + c["id"], disabled="tt_token" not in st.session_state, use_container_width=True):
-                    try:
-                        upload_tiktok(c["path"], st.session_state.tt_token)
-                        st.success(t["done"])
-                    except Exception as e:
-                        st.error(f"TikTok: {e}")
