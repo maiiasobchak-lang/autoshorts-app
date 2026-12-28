@@ -474,3 +474,75 @@ ready = (uploaded is not None) or (video_url.startswith("http"))
 
 if st.button(t["start"], type="primary", disabled=not ready, use_container_width=True):
     if not openai_key:
+if st.button(t["start"], type="primary", disabled=not ready, use_container_width=True):
+    if not openai_key:
+        st.error(tr("Вкажіть OPENAI_API_KEY у налаштуваннях сервера (Secrets) або в бічній панелі.", "Please set OPENAI_API_KEY in Secrets or sidebar."))
+    else:
+        if "work" in st.session_state:
+            shutil.rmtree(st.session_state.work, ignore_errors=True)
+        work = st.session_state.work = tempfile.mkdtemp()
+        st.session_state.clips = []
+        bar = st.progress(5, t["s1"])
+        source = os.path.join(work, "source.mp4")
+        try:
+            if uploaded:
+                source = os.path.join(work, "source" + os.path.splitext(uploaded.name)[1].lower())
+                uploaded.seek(0)
+                with open(source, "wb") as f:
+                    shutil.copyfileobj(uploaded, f, 8 * 1024**2)
+            else:
+                download_from_url(video_url, source)
+
+            client = OpenAI(api_key=openai_key)
+            bar.progress(25, t["s2"])
+            segments = transcribe(client, source, work)
+            bar.progress(55, t["s3"])
+            clips = find_clips(client, segments, num, duration, "Ukrainian" if sub_lang == "Українська" else "English")
+
+            for i, clip in enumerate(clips):
+                bar.progress(60 + 38 * i // len(clips), f"{t['s4']} {i+1}/{len(clips)}...")
+                out = os.path.join(work, f"short_{i+1}.mp4")
+                render(source, clip, segments, os.path.join(work, f"clip_{i}.srt"), out, music_choice, music_vol)
+                st.session_state.clips.append({**clip, "path": out, "id": uuid.uuid4().hex})
+
+                if auto_publish:
+                    if "yt_creds" in st.session_state:
+                        upload_youtube(out, clip.get("title", "Short"), clip.get("description", ""), yt_priv)
+                    if "tt_token" in st.session_state:
+                        upload_tiktok(out, st.session_state.tt_token)
+
+            bar.progress(100, t["done"])
+        except Exception as e:
+            st.error(f"❌ {e}")
+        finally:
+            if os.path.exists(source):
+                os.remove(source)
+
+clips = st.session_state.get("clips", [])
+if clips:
+    st.divider()
+    st.markdown(f"### {t['clips']}")
+    cols = st.columns(3)
+    for i, c in enumerate(clips):
+        with cols[i % 3], st.container(border=True):
+            st.video(c["path"])
+            title = st.text_input("Title", c.get("title", ""), key="t" + c["id"])
+            desc = st.text_area("Description", c.get("description", ""), key="d" + c["id"])
+            b1, b2, b3 = st.columns(3)
+            with b1:
+                if os.path.exists(c["path"]):
+                    with open(c["path"], "rb") as f:
+                        st.download_button(t["save"], f, f"AutoShort_{i+1}.mp4", "video/mp4", key="s" + c["id"], use_container_width=True)
+            with b2:
+                if st.button(t["yt_pub"], key="y" + c["id"], disabled="yt_creds" not in st.session_state, use_container_width=True):
+                    try:
+                        st.success(upload_youtube(c["path"], title, desc, yt_priv))
+                    except Exception as e:
+                        st.error(f"YouTube: {e}")
+            with b3:
+                if st.button(t["tt_pub"], key="k" + c["id"], disabled="tt_token" not in st.session_state, use_container_width=True):
+                    try:
+                        upload_tiktok(c["path"], st.session_state.tt_token)
+                        st.success(t["done"])
+                    except Exception as e:
+                        st.error(f"TikTok: {e}")
