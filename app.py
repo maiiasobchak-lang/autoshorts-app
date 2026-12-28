@@ -137,12 +137,30 @@ def get_secret(key, default=""):
         return default
 
 SERVER_OPENAI_KEY = get_secret("OPENAI_API_KEY")
-YT_CLIENT_ID = get_secret("YOUTUBE_CLIENT_ID")
-YT_CLIENT_SECRET = get_secret("YOUTUBE_CLIENT_SECRET")
+GOOGLE_CLIENT_ID = get_secret("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = get_secret("GOOGLE_CLIENT_SECRET")
 TT_CLIENT_KEY = get_secret("TIKTOK_CLIENT_KEY")
 TT_CLIENT_SECRET = get_secret("TIKTOK_CLIENT_SECRET")
-APP_URL = get_secret("APP_URL", "http://localhost:8501").rstrip("/")
-NATIVE_AUTH = "auth" in getattr(st, "secrets", {})
+APP_URL = get_secret("APP_URL", "https://streamlit.app").rstrip("/")
+
+SCOPES = [
+    "openid",
+    "https://googleapis.com",
+    "https://googleapis.com",
+    "https://googleapis.com"
+]
+
+def get_google_auth_url(state_tag):
+    p = {
+        "client_id": GOOGLE_CLIENT_ID,
+        "redirect_uri": APP_URL,
+        "response_type": "code",
+        "scope": " ".join(SCOPES),
+        "access_type": "offline",
+        "state": state_tag,
+        "prompt": "consent"
+    }
+    return "https://google.com?" + urllib.parse.urlencode(p)
 
 def db_accounts():
     db = sqlite3.connect("users.db")
@@ -174,31 +192,44 @@ def check_login(email, pw):
 params = st.query_params
 if "code" in params and "state" in params:
     code, state = params["code"], params["state"]
-    if state == "youtube_oauth" and YT_CLIENT_ID and YT_CLIENT_SECRET:
+    if state in ("google_login", "youtube_oauth") and GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
         try:
-            cfg = {"web": {"client_id": YT_CLIENT_ID, "client_secret": YT_CLIENT_SECRET,
-                           "auth_uri": "https://google.com",
-                           "token_uri": "https://googleapis.com"}}
-            flow = Flow.from_client_config(cfg, scopes=["https://googleapis.com"], redirect_uri=APP_URL)
+            cfg = {"web": {
+                "client_id": GOOGLE_CLIENT_ID,
+                "client_secret": GOOGLE_CLIENT_SECRET,
+                "auth_uri": "https://google.com",
+                "token_uri": "https://googleapis.com"
+            }}
+            flow = Flow.from_client_config(cfg, scopes=SCOPES, redirect_uri=APP_URL)
             flow.fetch_token(code=code)
-            st.session_state.yt_creds = flow.credentials
+            creds = flow.credentials
+            st.session_state.yt_creds = creds
+            user_info = requests.get(
+                "https://googleapis.com",
+                headers={"Authorization": f"Bearer {creds.token}"},
+                timeout=15
+            ).json()
+            st.session_state.user = user_info.get("name") or user_info.get("email") or "Google User"
             st.query_params.clear()
+            st.rerun()
         except Exception as e:
-            st.error(f"YouTube OAuth Error: {e}")
+            st.error(f"Помилка входу Google: {e}")
     elif state == "tiktok_oauth" and TT_CLIENT_KEY and TT_CLIENT_SECRET:
         try:
             res = requests.post("https://tiktokapis.com", data={
-                "client_key": TT_CLIENT_KEY, "client_secret": TT_CLIENT_SECRET,
-                "code": code, "grant_type": "authorization_code", "redirect_uri": APP_URL
+                "client_key": TT_CLIENT_KEY,
+                "client_secret": TT_CLIENT_SECRET,
+                "code": code,
+                "grant_type": "authorization_code",
+                "redirect_uri": APP_URL
             }, timeout=30).json()
             if "access_token" in res:
                 st.session_state.tt_token = res["access_token"]
                 st.query_params.clear()
+                st.rerun()
         except Exception as e:
-            st.error(f"TikTok OAuth Error: {e}")
+            st.error(f"Помилка входу TikTok: {e}")
 
-if NATIVE_AUTH and getattr(st.user, "is_logged_in", False) and "user" not in st.session_state:
-    st.session_state.user = st.user.get("name") or st.user.get("email") or "User"
 
 lang_ui = st.sidebar.radio("🌐 Мова / Language", list(TEXTS), horizontal=True)
 t = TEXTS[lang_ui]
@@ -215,14 +246,11 @@ if "user" not in st.session_state:
 
     with col_right:
         st.subheader(tr("Вхід у студію", "Sign in to Studio"))
-        if st.button(t["g_btn"], use_container_width=True):
-            if NATIVE_AUTH:
-                st.login("google")
-            else:
-                st.info(tr("Додай секцію [auth.google] у Secrets сервера, щоб увімкнути вхід через Google.", "Add [auth.google] in Secrets to enable Google Sign-In."))
-        if st.button(t["a_btn"], use_container_width=True):
-            if NATIVE_AUTH:
-                st.login("apple")
+              if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
+            st.link_button(t["g_btn"], get_google_auth_url("google_login"), use_container_width=True)
+        else:
+            st.info(tr("Вкажіть GOOGLE_CLIENT_ID у Secrets, щоб увімкнути вхід через Google.", "Set GOOGLE_CLIENT_ID in Secrets for Google Sign-In."))
+
             else:
                 st.info(tr("Додай секцію [auth.apple] у Secrets сервера, щоб увімкнути вхід через Apple.", "Add [auth.apple] in Secrets to enable Apple Sign-In."))
 
@@ -376,8 +404,8 @@ with st.sidebar:
     st.markdown(f"### 👋 {st.session_state.user}")
     if st.button(t["out"], use_container_width=True):
         st.session_state.clear()
-        if NATIVE_AUTH and getattr(st.user, "is_logged_in", False):
-            st.logout()
+            if st.button(t["out"], use_container_width=True):
+        st.session_state.clear()
         st.rerun()
 
     st.divider()
@@ -388,14 +416,12 @@ with st.sidebar:
         st.markdown(f'**YouTube** <span class="badge-on">● {t["yt_ok"]}</span>', unsafe_allow_html=True)
     else:
         st.markdown('**YouTube** <span class="badge-off">○ Не підключено</span>', unsafe_allow_html=True)
-        if YT_CLIENT_ID and YT_CLIENT_SECRET:
-            yt_url = (f"https://google.com{YT_CLIENT_ID}"
-                      f"&redirect_uri={urllib.parse.quote(APP_URL)}&response_type=code"
-                      f"&scope={urllib.parse.quote('https://googleapis.com')}"
-                      f"&access_type=offline&state=youtube_oauth&prompt=consent")
-            st.link_button(t["yt_btn"], yt_url, use_container_width=True)
+                if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
+            st.link_button(t["yt_btn"], get_google_auth_url("youtube_oauth"), use_container_width=True)
         else:
             if st.button(t["yt_btn"], key="yt_setup_btn", use_container_width=True):
+                st.info(tr("Додай GOOGLE_CLIENT_ID та GOOGLE_CLIENT_SECRET у Secrets сервера.", "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in server Secrets."))
+
                 st.info(tr("Додай YOUTUBE_CLIENT_ID та YOUTUBE_CLIENT_SECRET у Secrets сервера, щоб кнопка перекидала на вхід у Google.", "Add YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET in server Secrets."))
     yt_priv = st.selectbox(tr("Доступ відео", "Visibility"), ["public", "private", "unlisted"], index=0)
     st.markdown('</div>', unsafe_allow_html=True)
