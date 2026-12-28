@@ -423,7 +423,7 @@ with st.sidebar:
     st.divider()
     st.markdown(f"#### {t['socials']}")
 
-        if "yt_creds" in st.session_state:
+    if "yt_creds" in st.session_state:
         st.markdown(f'<div class="acc-card"><b>YouTube</b> <span class="badge-on">● {t["yt_ok"]}</span></div>', unsafe_allow_html=True)
     else:
         st.markdown(f'<div class="acc-card"><b>YouTube</b> <span class="badge-off">○ Не підключено</span></div>', unsafe_allow_html=True)
