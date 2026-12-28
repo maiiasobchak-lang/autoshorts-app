@@ -259,7 +259,7 @@ if "user" not in st.session_state:
         st.markdown("""<div class="mockup-box"><div style="color:#94A3B8;font-size:0.85rem;font-weight:600;text-align:center;">🎬 1 довге відео ➔ 3 вірусні Shorts (9:16)</div><div class="mockup-row"><div class="short-preview"><span class="short-tag">SHORTS</span><div class="short-cap">НЕЙМОВІРНИЙ МОМЕНТ!</div></div><div class="short-preview"><span class="short-tag">TIKTOK</span><div class="short-cap">ДИВИСЬ ДО КІНЦЯ 😱</div></div><div class="short-preview"><span class="short-tag">REELS</span><div class="short-cap">ЦЕ ЗМІНИЛО ВСЕ</div></div></div></div>""", unsafe_allow_html=True)
 
     with col_right:
-             st.subheader(tr("Вхід у студію", "Sign in to Studio"))
+        st.subheader(tr("Вхід у студію", "Sign in to Studio"))
         st.markdown("""<style>
         div[data-testid="stVerticalBlock"] > div:has(button[kind="secondary"]) button {
             background-color: #FFFFFF !important;
