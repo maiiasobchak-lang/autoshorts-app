@@ -375,7 +375,8 @@ def analyze_with_gemini(api_key, video, work, n, duration, language):
     if r.status_code != 200:
         raise RuntimeError(f"Gemini ({r.status_code}): {r.text[:400]}")
     raw_text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-    clips = json.loads(raw_text).get("clips", [])
+    parsed = json.loads(raw_text)
+    clips = parsed if isinstance(parsed, list) else parsed.get("clips", [])
     if not clips:
         raise RuntimeError(tr("ШІ не знайшов підходящих уривків.", "AI could not find suitable clips."))
     return clips[:n]
