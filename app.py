@@ -314,8 +314,18 @@ if "user" not in st.session_state:
             em2 = st.text_input("Email", key="r_em").strip().lower()
             pw1 = st.text_input(tr("Пароль (від 8 символів)", "Password (8+ chars)"), type="password", key="r_p1")
             pw2 = st.text_input(tr("Повторіть пароль", "Repeat password"), type="password", key="r_p2")
-            if st.form_submit_button(tr("Створити акаунт", "Create Account"), type="primary", use_container_width=True):
-            if not nm or "@" not in em2:
+                       if st.form_submit_button(tr("Створити акаунт", "Create Account"), type="primary", use_container_width=True):
+                if not nm or "@" not in em2:
+                    st.error(tr("Введіть ім'я та коректний email.", "Enter name and valid email."))
+                elif len(pw1) < 8 or pw1 != pw2:
+                    st.error(tr("Паролі не збігаються (мінімум 8 символів).", "Passwords must match (8+ chars)."))
+                elif not register(nm, em2, pw1):
+                    st.error(tr("Цей email вже зареєстровано.", "Email already registered."))
+                else:
+                    st.session_state.user = nm
+                    st.rerun()
+    st.stop()
+
 def ffmpeg(*args):
     r = subprocess.run([FFMPEG, "-y", *args], capture_output=True, text=True, errors="replace")
     if r.returncode:
