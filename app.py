@@ -298,7 +298,7 @@ if "user" not in st.session_state:
 
         st.markdown(f'<div style="text-align:center;color:#64748B;margin:10px 0;font-size:0.85rem;">— {tr("або увійдіть за допомогою пошти", "or sign in with email")} —</div>', unsafe_allow_html=True)
 
-                tab_in, tab_up = st.tabs([tr("Вхід", "Sign in"), tr("Реєстрація", "Sign up")])
+        tab_in, tab_up = st.tabs([tr("Вхід", "Sign in"), tr("Реєстрація", "Sign up")])
         with tab_in, st.form("signin"):
             em = st.text_input("Email").strip().lower()
             pw = st.text_input(tr("Пароль", "Password"), type="password")
